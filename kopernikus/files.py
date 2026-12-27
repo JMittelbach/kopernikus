@@ -31,9 +31,13 @@ TEXT_EXTS = {
 }
 
 
-def extract(path: Path, name: str) -> tuple:
-    """(text or None, what it is). The text is cut to MAX_CHARS with a note."""
-    ext = Path(name).suffix.lower().lstrip(".") or Path(name).name.lower()
+# Documents the model cannot read as they are; read_file shows their text instead.
+DOCUMENT_EXTS = {"pdf", "docx", "xlsx", "xlsm", "pptx", "rtf", "doc", "odt"}
+
+
+def document_text(path: Path, name: str = "") -> tuple:
+    """(the whole text or None, what it is), converted where needed."""
+    ext = Path(name or path.name).suffix.lower().lstrip(".") or Path(name or path.name).name.lower()
     try:
         if ext == "pdf":
             text, kind = _pdf(path), "PDF"
@@ -53,7 +57,14 @@ def extract(path: Path, name: str) -> tuple:
         return None, f"could not be read as text ({type(e).__name__})"
     if text is None:
         return None, kind
-    text = text.replace("\r\n", "\n").strip("\n")
+    return text.replace("\r\n", "\n").strip("\n"), kind
+
+
+def extract(path: Path, name: str) -> tuple:
+    """(text or None, what it is). The text is cut to MAX_CHARS with a note."""
+    text, kind = document_text(path, name)
+    if text is None:
+        return None, kind
     if len(text) > MAX_CHARS:
         cut = text.rfind("\n", 0, MAX_CHARS)
         cut = cut if cut > MAX_CHARS // 2 else MAX_CHARS

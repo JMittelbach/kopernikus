@@ -50,18 +50,21 @@ COMMANDS = [
     ("/effort", "How long the model thinks: off, low, medium, high"),
     ("/mode", "Read only, Auto-edit or Approve for me"),
     ("/compact", "Free up context now"),
+    ("/goal", "Keep working until a command passes, e.g. /goal pytest -q"),
     ("/diff", "Uncommitted changes"),
     ("/commit", "Commit all changes with a suggested message"),
     ("/status", "Model, chat and context"),
     ("/web", "Open this chat in the browser"),
     ("/quit", "Exit"),
 ]
-SECRETS = ("/dragon", "/ufo", "/party", "/meteors", "/eclipse")      # hidden: easter eggs
+SECRETS = ("/dragon", "/ufo", "/party", "/meteors", "/eclipse", "/comet", "/orrery", "/heliocentric",
+           "/moon", "/eggs")      # hidden: easter eggs
 ALIASES = {"/exit": "/quit", "/q": "/quit", "/clear": "/new", "/?": "/help"}
 EXIT_WORDS = ("exit", "quit")   # typed alone, as in a shell, they end kop
 ARGS = {
     "/mode": [("read", MODES["ask"][0]), ("auto", MODES["edits"][0]), ("full", MODES["all"][0])],
     "/effort": [(e, EFFORT_INFO[e][1]) for e in EFFORTS],
+    "/goal": [("off", "Clear the goal")],
     "/model": [("qwen4", "Qwen4 35B-A3B, the newest (downloads it)"), ("9b", "Qwen3.5 9B, the default"),
                ("qwen3.5-35b", "Qwen3.5 35B-A3B"), ("coder", "Qwen3 Coder 30B-A3B"), ("4b", "Qwen3.5 4B"),
                ("2b", "Qwen3.5 2B"), ("uncensored", "an uncensored Qwen, without refusals (downloads it)")],
@@ -1006,6 +1009,7 @@ class TUI:
             "/help": self.c_help, "/new": self.c_new, "/resume": self.c_resume, "/rename": self.c_rename,
             "/model": self.c_model,
             "/effort": self.c_effort, "/mode": self.c_mode, "/compact": self.c_compact,
+            "/goal": self.c_goal,
             "/diff": self.c_diff, "/commit": self.c_commit, "/status": self.c_status,
             "/web": self.c_web, "/quit": self.c_quit,
         }.get(cmd)
@@ -1271,6 +1275,21 @@ class TUI:
             msg = str(e).strip()
             self.note(msg if msg.endswith((".", "!", "?")) else msg + ".", "info" if e.status == 400 else "warn")
 
+    async def c_goal(self, arg):
+        """Whenever Kopernikus thinks it is done, the server runs this command and Kopernikus
+        keeps working until it passes (agent.py)."""
+        now = ((self.chat.session or {}).get("settings") or {}).get("goal") if self.sid else None
+        if not arg:
+            self.note(f"Goal: {now} · /goal off clears it." if now else
+                      "No goal yet. Type /goal and a command that should pass, e.g. /goal pytest -q", "info")
+            return
+        goal = "" if arg.lower() in ("off", "clear", "none", "stop") else arg
+        if not goal and not now:
+            self.note("There is no goal to clear.", "info")
+            return
+        await self.ensure_session()
+        await self.call("PATCH", f"/api/sessions/{self.sid}", {"settings": {"goal": goal}})
+
     async def c_status(self, arg):
         st = await self.call("GET", "/api/status")
         self.engine = st.get("engine") or self.engine
@@ -1287,6 +1306,8 @@ class TUI:
                 ("Folder", tilde(self.ws) + (f" ({self.branch})" if self.branch else "")),
                 ("Chat", f"{meta.get('title', 'not started yet')}" + (f" · {self.sid}" if self.sid else "")),
                 ("Context", f"{fmt_tokens(used)} of {fmt_tokens(limit)} tokens ({int(100 * used / limit)}%)")]
+        if (meta.get("settings") or {}).get("goal"):
+            rows.append(("Goal", f"{meta['settings']['goal']} (Kopernikus keeps working until it passes)"))
         if e.get("error"):
             rows.append(("Error", e["error"]))
         self.emit(self.r.table(rows, "Status"))

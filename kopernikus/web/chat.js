@@ -219,7 +219,7 @@
         else steps.push(nodeFor(it, "step", buildStep, updateStep));
       } else if (it.type === "notice") {
         outside.push(nodeFor(it, "notice", (x) => h("div", { class: "notice " + (x.level || "") }),
-          (n, x) => { n.innerHTML = icon(x.level === "error" ? "alert" : "info") + `<span>${MD.esc(x.text || "")}</span>`; }));
+          (n, x) => { n.innerHTML = icon(x.level === "error" ? "alert" : "info") + `<span>${MD.esc(x.text || "").replace(/`([^`\n]+)`/g, "<code>$1</code>")}</span>`; }));
       }   // "compact" items (older chats) are not shown: compaction is invisible
     });
     const group = activityNode(t, steps, live, last);
@@ -471,7 +471,9 @@
         target: `“${a.pattern || ""}”` + (a.path && a.path !== "." ? ` in ${a.path}` : "") };
       case "edit_file": return { icon: "pencil", verb: live ? "Editing" : done ? "Edited" : "Edit", target: rel(a.path), file: true };
       case "write_file": return { icon: "file-plus", verb: live ? "Writing" : done ? (it.created ? "Created" : "Wrote") : "Write", target: rel(a.path), file: true };
-      case "run_command": return { icon: "terminal", verb: live ? "Running" : "Ran", target: a.command || "", mono: true };
+      case "run_command":
+        if (it.goal) return { icon: "target", verb: live ? "Checking the goal" : "Checked the goal", target: a.command || "", mono: true };
+        return { icon: "terminal", verb: live ? "Running" : "Ran", target: a.command || "", mono: true };
       default: return { icon: "tool", verb: it.name || "Tool", target: JSON.stringify(a) };
     }
   }
@@ -697,6 +699,12 @@
           onclick: () => (VS ? null : H.showPanel("git")) }, icon("branch"), h("span", {}, S.branch.name)));
       }
     }
+    const goal = S.session && S.session.settings && S.session.settings.goal;
+    if (goal) {
+      row.append(h("button", { class: "ws-btn goal-chip", type: "button",
+        title: `Goal: Kopernikus keeps working until \`${goal}\` passes. Click to clear it.`,
+        onclick: () => setGoal("off") }, icon("target"), h("span", {}, goal), icon("x")));
+    }
     if (H.renderModelChip) H.renderModelChip();
   }
   H.renderBar = renderBar;
@@ -905,6 +913,7 @@
 
   const SLASH = [
     { cmd: "/compact", text: "Compact the context of this chat now" },
+    { cmd: "/goal", text: "Keep working until a command passes, e.g. /goal pytest -q", arg: true },
     { cmd: "/new", text: "Start a new chat" },
     { cmd: "/stop", text: "Stop Kopernikus" },
   ];
@@ -924,6 +933,14 @@
       onmousedown: (e) => { e.preventDefault(); runSlash(s.cmd); } }, h("b", {}, s.cmd), h("span", {}, s.text))));
   }
   function runSlash(cmd) {
+    const sl = SLASH.find((s) => s.cmd === cmd);
+    if (sl && sl.arg) {                 // it takes an argument: write it after the command
+      const t = input();
+      t.value = cmd + " ";
+      autosize(); renderSlash(); t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+      return;
+    }
     input().value = "";
     autosize();
     if (cmd === "/compact") compactNow();
@@ -1041,6 +1058,12 @@
     const text = (typeof textArg === "string" ? textArg : t.value).trim();
     const withImages = typeof textArg !== "string" && S.pending.length > 0;
     if (!text && !withImages) { if (running()) stop(); return; }
+    const goal = !withImages && /^\/goal(?:\s+([\s\S]*))?$/.exec(text);
+    if (goal) {
+      if (typeof textArg !== "string") { t.value = ""; autosize(); }
+      setGoal((goal[1] || "").trim());
+      return;
+    }
     const sl = SLASH.find((s) => s.cmd === text);
     if (sl && !withImages) { runSlash(sl.cmd); return; }
     if (!withImages && typeof textArg !== "string" && H.secret && H.secret(text)) {     // a hidden one
@@ -1070,6 +1093,29 @@
     }
   }
   H.submit = submit;
+
+  // /goal <command>: whenever Kopernikus thinks it is done, the server runs the command and
+  // Kopernikus keeps working until it passes (agent.py). "/goal" shows it, "/goal off" clears it.
+  async function setGoal(arg) {
+    const now = S.session && S.session.settings && S.session.settings.goal;
+    if (!arg) {
+      toast(now ? `Goal: ${now} · “/goal off” clears it`
+        : "No goal yet. Type /goal and a command that should pass, e.g. /goal pytest -q");
+      return;
+    }
+    const goal = /^(off|clear|none|stop)$/i.test(arg) ? "" : arg;
+    if (!goal && !now) { toast("There is no goal to clear."); return; }
+    try {
+      if (!S.sid) {
+        const ws = await H.workspaceForNewChat();
+        if (!ws) return;
+        await H.createSession(ws);
+      }
+      S.stick = true;
+      await api("PATCH", `/api/sessions/${S.sid}`, { settings: { goal } });
+    } catch (e) { toast(e.message, "error"); }
+  }
+  H.setGoal = setGoal;
 
   // Stop always ends in a stopped chat: the server waits for the run and, if a step does
   // not listen, lets it go; a run the page only thought was going on is cleared here.

@@ -17,8 +17,9 @@ DEFAULTS = {
     "model": "mlx-community/Qwen3.5-9B-4bit",
     "idle_unload_minutes": 20,     # free the model's memory after this long without use
     "max_context": 65536,          # tokens per chat
-    "prefill_step": 512,           # fastest chunk size in bench/profile_prefill.py
+    "prefill_step": 512,           # the fastest chunk size measured on Apple silicon
     "max_tokens_per_step": 8192,
+    "lookup_decoding": True,       # write text that repeats the context faster (lookup.py)
     "cached_sessions": 3,          # chats whose cache stays in memory
     "disk_cache_gb": 4,            # caches of recent chats on disk (0 = off), see kvstore.py
     "effort": "off",               # reasoning effort for new chats: off | low | medium | high
@@ -130,6 +131,7 @@ EDITABLE = {
     "show_memory": _bool,
     "playful": _bool,
     "disk_cache_gb": _choice(DISK_CACHE_SIZES),
+    "lookup_decoding": _bool,
     "dictation_language": _language,
     "terminal_shell": _shell,
     "terminal_font_size": _int(10, 24),

@@ -2,7 +2,7 @@
 
 All MLX work runs on one dedicated thread. Other threads submit jobs and wait.
 
-Cache strategy (see bench/RESULTS.md): for every session we keep a snapshot of the
+Cache strategy: for every session we keep a snapshot of the
 model cache at the end of the last prompt, taken before generation. The next request
 of that session usually starts with exactly those tokens, so only the new part
 (the model's own reply plus tool results or the next user message) is processed.
@@ -37,7 +37,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-from . import dialects
+from . import dialects, lookup
 from .kvstore import MIN_TOKENS, KVStore, base_name
 
 log = logging.getLogger("kopernikus.engine")
@@ -166,6 +166,7 @@ class Engine:
         self._caches = OrderedDict()  # session id -> (tokens, cache) at the end of the prompt
         self._live = None             # (session id, tokens, cache) right after the last reply
         self._base = None             # (tokens, cache) of the shared system prompt + tools
+        self._guessed = None          # lookup statistics of the reply being written
         self.kv = KVStore(cfg)        # caches on disk (see kvstore.py)
         self._kv_key = None           # model key of the loaded model's cache files
         self._pending = OrderedDict() # name -> (tokens, cache) waiting to be written to disk
@@ -755,21 +756,36 @@ class Engine:
             name, entry = self._caches.popitem(last=False)
             self._queue_save(name, entry)
 
-    def _sampler(self, opts, thinking):
-        from mlx_lm.sample_utils import make_sampler
+    def _sampling(self, opts, thinking) -> dict:
+        """Temperature and filters for this reply."""
         if opts.get("temperature") is not None:
-            return make_sampler(temp=opts["temperature"], top_p=0.9, top_k=20)
+            return {"temp": opts["temperature"], "top_p": 0.9, "top_k": 20}
         if self.sampling:   # what the model's makers recommend
             s = self.sampling
-            return make_sampler(temp=s.get("temperature", 0.7), top_p=s.get("top_p", 0.0),
-                                top_k=s.get("top_k", 0), min_p=s.get("min_p", 0.0))
+            return {"temp": s.get("temperature", 0.7), "top_p": s.get("top_p", 0.0),
+                    "top_k": s.get("top_k", 0), "min_p": s.get("min_p", 0.0)}
         if thinking:   # Qwen's recommended sampling settings
-            return make_sampler(temp=0.6, top_p=0.95, top_k=20)
-        return make_sampler(temp=0.7, top_p=0.8, top_k=20)
+            return {"temp": 0.6, "top_p": 0.95, "top_k": 20}
+        return {"temp": 0.7, "top_p": 0.8, "top_k": 20}
+
+    def _sampler(self, opts, thinking):
+        from mlx_lm.sample_utils import make_sampler
+        p = self._sampling(opts, thinking)
+        return make_sampler(temp=p["temp"], top_p=p.get("top_p", 0.0), top_k=p.get("top_k", 0),
+                            min_p=p.get("min_p", 0.0))
+
+    def _stream(self, context, pending, cache, max_tokens, sampler, params):
+        """mlx-lm's token stream, or the lookup stream that writes repeated text faster
+        (lookup.py) when the cache's layers allow it and the setting is on."""
+        from mlx_lm import stream_generate
+        kind = lookup.cache_kind(cache) if self.cfg.get("lookup_decoding", True) else None
+        if kind:
+            return lookup.LookupStream(self.model, self.tok, context, pending, cache,
+                                       max_tokens, params, sampler, kind)
+        return stream_generate(self.model, self.tok, context[-pending:], max_tokens=max_tokens,
+                               sampler=sampler, prompt_cache=cache)
 
     def _generate(self, session_id, messages, tools, opts, on_text, should_stop):
-        from mlx_lm import stream_generate
-
         on_progress = opts.get("on_progress") or (lambda done, total: None)
         self._ensure_model(download=True, should_stop=should_stop)
         thinking = bool(opts.get("thinking")) and self._ready_can_think()
@@ -797,6 +813,8 @@ class Engine:
             self._trim_caches()
 
         sampler = self._sampler(opts, thinking)
+        params = self._sampling(opts, thinking)
+        self._guessed = None            # a reply that failed half way leaves no numbers behind
         max_tokens = min(opts.get("max_tokens") or self.cfg["max_tokens_per_step"],
                          limit - len(tokens))
         force = self.dialect.force_answer
@@ -817,9 +835,9 @@ class Engine:
             watch = thinking and not forced and not in_thought and bool(opener) and self._think_end not in ids
             n_thought = len(ids)
             restart = False
-            for resp in stream_generate(self.model, self.tok, prompt,
-                                        max_tokens=max_tokens - len(ids), sampler=sampler,
-                                        prompt_cache=cache):
+            stream = self._stream(tokens + ids if ids else tokens, len(prompt), cache,
+                                  max_tokens - len(ids), sampler, params)
+            for resp in stream:
                 if ttft is None:
                     ttft = time.perf_counter() - t0
                     t_gen = time.perf_counter()
@@ -848,6 +866,9 @@ class Engine:
                           and not self.dialect.in_tool_call("".join(parts))):
                         restart = True
                         break
+            if isinstance(stream, lookup.LookupStream):
+                stream.sync()           # the cache holds exactly the tokens handed out
+                self._lookup_stats(stream.stats)
             if not restart or looped:
                 break
             # the thought hit its budget: close it and let the model act
@@ -866,6 +887,7 @@ class Engine:
             ids.extend(prompt)          # fed to the model by the next stream_generate
 
         gen_tokens = len(ids)
+        guessed, self._guessed = self._guessed, None
         if not no_cache and last is not None and not looped:
             # the cache now also holds the reply; the next step can often continue from it
             self._live = (session_id, tokens + ids, cache)
@@ -893,8 +915,16 @@ class Engine:
                 "context_tokens": len(tokens) + gen_tokens,
                 "context_limit": limit,
                 "thought_capped": forced or None,
+                "lookup": guessed,
             },
         }
+
+    def _lookup_stats(self, stats):
+        """Add up what the lookup streams of one reply guessed and how much was right."""
+        if self._guessed is None:
+            self._guessed = {"checks": 0, "guessed": 0, "accepted": 0}
+        for k in self._guessed:
+            self._guessed[k] += stats.get(k, 0)
 
     def _vision_model(self):
         """The checkpoint's image encoder on top of the language model that is already

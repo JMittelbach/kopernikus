@@ -16,7 +16,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 from rich.theme import Theme as RichTheme
 
-from . import mascot
+from . import mascot, sky
 
 # ---------------------------------------------------------------------- palette
 
@@ -328,6 +328,7 @@ class Renderer:
 
     def __init__(self, look: Look | None = None):
         self.look = look or Look()
+        self.found = set()      # the astronomer's logbook (/eggs), for this session
 
     @property
     def p(self):
@@ -389,11 +390,20 @@ class Renderer:
                  Text("/help for commands · esc to interrupt", style=p["dim"])]
         if mascot.FUN_LINES.get(day or ""):
             lines.append(Text(mascot.FUN_LINES[day], style=f"bold {p['accent']}"))
+        if day == "aprilfools":
+            self.found.add("geocentric")
         if plain or self.look.color in (None, "standard", "windows"):
             star = Text("✦ ", style=p["gold"])
             out = [Text.assemble(star, lines[0])] + [Text.assemble("  ", ln) for ln in lines[1:]]
             return "\n" + self.render(*out) + "\n"
         sprite, pal = mascot.dressed(day, mascot.PALETTE if self.look.dark else mascot.PALETTE_LIGHT, light=not self.look.dark)
+        if day in mascot.HATS:
+            self.found.add("holiday")
+        pet = {"owl": (mascot.OWL[0], "owl"), "friday13": (mascot.CAT[0], "cat")}.get(day or "")
+        if pet:         # late at night the owl keeps him company; on Friday the 13th, a black cat
+            sprite = mascot.perch(sprite, pet[0])
+            pal = {**(mascot.ART_PALETTE if self.look.dark else mascot.ART_PALETTE_LIGHT), **pal}
+            self.found.add(pet[1])
         art = pixels(sprite, pal)
         pad = (len(art) - len(lines)) // 2
         info = [Text()] * pad + lines + [Text()] * (len(art) - len(lines) - pad)
@@ -463,13 +473,21 @@ class Renderer:
         return self.render(Text("  " + " · ".join(bits), style=self.p["dim"])) + "\n"
 
     def fun(self, kind: str) -> str | None:
-        """The hidden commands' pictures (/dragon, /ufo, /party, /meteors, /eclipse), or None
-        when the terminal cannot show pixels."""
+        """The hidden commands' pictures (/dragon, /ufo, /party, /meteors, /eclipse, /comet,
+        /orrery or /heliocentric, /moon), or None when the terminal cannot show pixels.
+        /eggs (the logbook) and /moon's words show anyway."""
         p = self.p
+        kind = "orrery" if kind == "heliocentric" else kind
+        if kind == "eggs":
+            return self.logbook()
         if self.look.color in (None, "standard", "windows"):
-            return None
+            if kind != "moon":
+                return None
+            self.found.add("moon")
+            return "\n" + self.render(Text("  " + sky.moon_note(), style=f"bold {p['accent']}")) + "\n"
         pal = {**(mascot.PALETTE if self.look.dark else mascot.PALETTE_LIGHT),
                **(mascot.ART_PALETTE if self.look.dark else mascot.ART_PALETTE_LIGHT)}
+        extra = []
         if kind == "dragon":
             rows = [r + "....." for r in mascot.DRAGON["mid"]]
             for x, y, c in mascot.FIRE:
@@ -481,23 +499,50 @@ class Renderer:
             art, words = mascot.wizard_frame("up", 3, dy=-1), "Party in the observatory!"
         elif kind == "eclipse":
             art, words = eclipse_rows(), "Totality! The Sun's corona is out."
+        elif kind == "comet":
+            art, words = mascot.COMET, "A comet! Make a wish, it won't be back for a while."
+        elif kind == "moon":
+            art, words = mascot.moon_rows(sky.moon_phase()["elongation"]), sky.moon_note()
+        elif kind == "orrery":
+            import datetime
+            today = datetime.date.today()
+            art, words = mascot.orrery_rows(), "De revolutionibus: the six planets Copernicus knew, as they stand today."
+            key = Text("  ")
+            for name, _ in mascot.ORRERY_PLANETS:
+                key.append("■ ", style=pal["".join(mascot.ORRERY_SPRITES[name]).replace(".", "")[0]])
+                key.append(name + "  ", style=p["dim"])
+            key.append(f"· {today:%B} {today.day}, {today.year}", style=p["dim"])
+            extra = [key]
         elif kind == "meteors":
             import random
             rnd = random.Random(7)
-            sky = []
+            night = []
             for _ in range(4):
                 line = Text("  ")
                 for _ in range(min(self.width - 4, 56) // 4):
                     line.append(rnd.choice(["   ", "   ", " · ", " ✦ ", " ˚ ", " ✧ "]),
                                 style=rnd.choice([p["gold"], p["light"], p["dim"]]))
-                sky.append(line)
-            sky.append(Text("  Make a wish.", style=f"bold {p['accent']}"))
-            return "\n" + self.render(*sky) + "\n"
+                night.append(line)
+            night.append(Text("  Make a wish.", style=f"bold {p['accent']}"))
+            self.found.add("meteors")
+            return "\n" + self.render(*night) + "\n"
         else:
             return None
-        rows = [Text.assemble("  ", a) for a in pixels(art, pal)]
-        rows.append(Text("  " + words, style=f"bold {p['accent']}"))
+        self.found.add(kind)
+        rows = [Text.assemble("  ", a) for a in pixels(art, pal)] if len(art[0]) + 2 <= self.width else []
+        rows += extra + [Text("  " + words, style=f"bold {p['accent']}")]
         return "\n" + self.render(*rows) + "\n"
+
+    def logbook(self) -> str:
+        """/eggs: what was found this session, and how much is still out there."""
+        p = self.p
+        n = sum(1 for k, _ in mascot.EGGS if k in self.found)
+        lines = [Text.assemble(("  The astronomer's logbook", f"bold {p['accent']}"),
+                               (f" · {n} of {len(mascot.EGGS)} found this session", p["dim"]))]
+        for k, name in mascot.EGGS:
+            lines.append(Text.assemble(("    ✦ ", p["gold"]), name) if k in self.found
+                         else Text("    · ???", style=p["dim"]))
+        return "\n" + self.render(*lines) + "\n"
 
     def note(self, text: str, level="info") -> str:
         p = self.p
@@ -737,7 +782,8 @@ def tool_title(item: dict, workspace: str):
         return "Wrote", path, f"({item['detail']})" if str(item.get("detail", "")).startswith("+") else ""
     if name == "run_command":
         cmd = (a.get("command") or "").strip().splitlines()
-        return "Ran", (cmd[0] + (" …" if len(cmd) > 1 else "")) if cmd else "?", ""
+        return ("Checked the goal" if item.get("goal") else "Ran",
+                (cmd[0] + (" …" if len(cmd) > 1 else "")) if cmd else "?", "")
     return name, ", ".join(f"{k}={v}" for k, v in a.items())[:80], ""
 
 
@@ -795,7 +841,8 @@ def tool_doing(item: dict, workspace: str) -> str:
         return f"Writing {path}"
     if name == "run_command":
         cmd = (a.get("command") or "").strip().splitlines()
-        return f"Running `{clip(cmd[0], 50) if cmd else ''}`…"
+        verb = "Checking the goal" if item.get("goal") else "Running"
+        return f"{verb} `{clip(cmd[0], 50) if cmd else ''}`…"
     return f"Running {name}…"
 
 

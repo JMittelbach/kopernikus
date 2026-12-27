@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from . import compaction, config, files, gitops, platform_util, policy, store
+from . import compaction, config, files, gitops, models, platform_util, policy, store
 from .agents import AgentStore, is_due
 from .engine import BACKGROUND, Cancelled, ContextFull, NeedsCompaction
 from . import dialects
@@ -56,6 +56,13 @@ REPEAT_NOTE = ("Skipped: you already made this exact call twice and got the same
                "different.")
 MAX_REPEATS = 3
 
+# Goal mode (/goal <command>): whenever the model thinks it is done, Kopernikus runs the
+# user's check command; while it fails, the output goes back to the model and work goes on.
+GOAL_CHECKS = 5           # failed checks in one turn before Kopernikus stops and reports
+GOAL_TIMEOUT = 600        # seconds one check may take
+GOAL_OUTPUT = 4000        # characters of a failed check's output the model sees
+MAX_GOAL = 500            # characters of the command itself
+
 # The system prompt is the same for every chat, so the engine processes it once and
 # shares it (see engine.py). Everything specific to a chat goes into the first message.
 SYSTEM_PROMPT = """You are Kopernikus, a coding agent that runs entirely on the user's own computer. You help with software tasks in the user's workspace folder: understanding code, fixing bugs, writing features, running tests. The first message describes the environment.
@@ -77,11 +84,17 @@ ENVIRONMENT = """<environment>
 Workspace: {workspace}
 Git: {git}
 System: {system}
-Date: {date}
+Date: {date}{model}{tests}
 
 Top level of the workspace:
 {listing}
-</environment>"""
+</environment>{instructions}"""
+
+# The project's own notes for coding agents: AGENTS.md is the convention many agents share;
+# KOPERNIKUS.md and CLAUDE.md are read too (CLAUDE.md only where neither of the others is).
+INSTRUCTION_FILES = ("AGENTS.md", "KOPERNIKUS.md")
+FALLBACK_INSTRUCTIONS = "CLAUDE.md"
+MAX_INSTRUCTIONS = 8000
 
 AGENT_NOTE = """
 
@@ -111,12 +124,90 @@ def _system_info() -> str:
     return f"{name}, shell {shell} with GNU tools; use python3"
 
 
-def environment(workspace: Path) -> str:
+def project_instructions(workspace: Path) -> str:
+    """The notes for coding agents in the repository's top folder and in the workspace."""
+    folders = []
+    top = gitops.toplevel(workspace)
+    for d in ([Path(top)] if top else []) + [Path(workspace)]:
+        try:
+            d = d.resolve()
+        except OSError:
+            continue
+        if d not in folders:
+            folders.append(d)
+    parts, used = [], 0
+    for d in folders:
+        found = [d / n for n in INSTRUCTION_FILES if (d / n).is_file()]
+        if not found and (d / FALLBACK_INSTRUCTIONS).is_file():
+            found = [d / FALLBACK_INSTRUCTIONS]
+        for f in found:
+            try:
+                text = f.read_text(errors="replace").strip()
+            except OSError:
+                continue
+            if not text:
+                continue
+            room = MAX_INSTRUCTIONS - used
+            if room < 200:
+                break
+            if len(text) > room:
+                text = text[:room].rsplit("\n", 1)[0] + f"\n[… cut; read {f.name} for the rest]"
+            rel = f.name if d == Path(workspace).resolve() else str(f)
+            parts.append(f"From {rel}:\n{text}")
+            used += len(text)
+    return "\n\n".join(parts)
+
+
+def how_tests_run(root: Path) -> str:
+    """How the project's tests probably run, from the files in its top folder."""
+    def read(name):
+        try:
+            return (root / name).read_text(errors="replace")[:20000]
+        except OSError:
+            return ""
+
+    pkg = read("package.json")
+    if pkg:
+        try:
+            if json.loads(pkg).get("scripts", {}).get("test"):
+                tool = ("pnpm" if (root / "pnpm-lock.yaml").exists() else
+                        "yarn" if (root / "yarn.lock").exists() else
+                        "bun" if (root / "bun.lockb").exists() else "npm")
+                return f"`{tool} test` (package.json)"
+        except (ValueError, AttributeError):
+            pass
+    if (root / "Cargo.toml").is_file():
+        return "`cargo test`"
+    if (root / "go.mod").is_file():
+        return "`go test ./...`"
+    py = read("pyproject.toml") + read("setup.cfg") + read("tox.ini")
+    if (root / "pytest.ini").is_file() or "[tool.pytest" in py or "[pytest]" in py or "pytest" in read("requirements-dev.txt"):
+        return "`python3 -m pytest` (pytest is configured)"
+    if (root / "tests").is_dir() and any((root / "tests").glob("test*.py")):
+        return "`python3 -m unittest discover -s tests` (or pytest, if installed)"
+    if any(root.glob("test_*.py")) or any(root.glob("*_test.py")):
+        return "`python3 -m unittest` (test files in the top folder)"
+    if re.search(r"^test:", read("Makefile"), re.MULTILINE):
+        return "`make test`"
+    if (root / "DESCRIPTION").is_file() and (root / "tests" / "testthat").is_dir():
+        return "`Rscript -e 'testthat::test_local()'`"
+    return ""
+
+
+def environment(workspace: Path, model: str = "") -> str:
     branch = gitops.current_branch(workspace)
     git = f"repository, branch {branch}" if branch else "not a git repository"
-    return ENVIRONMENT.format(workspace=workspace, git=git, system=_system_info(),
-                              date=datetime.now().strftime("%Y-%m-%d"),
-                              listing=_top_level(workspace))
+    hint = how_tests_run(Path(workspace))
+    notes = project_instructions(Path(workspace))
+    return ENVIRONMENT.format(
+        workspace=workspace, git=git, system=_system_info(),
+        date=datetime.now().strftime("%Y-%m-%d"),
+        model=f"\nModel: {model}, running locally on this computer" if model else "",
+        tests=f"\nTests: probably {hint}" if hint else "",
+        listing=_top_level(workspace),
+        instructions=(f"\n\n<project_instructions>\nThe project's notes for coding agents. "
+                      f"Follow them unless the user asks otherwise.\n\n{notes}\n"
+                      f"</project_instructions>") if notes else "")
 
 
 class Busy(Exception):
@@ -212,11 +303,11 @@ class Session:
 
     @classmethod
     def new(cls, workspace: Path, settings: dict, kind="chat", agent_id=None, title=NEW_TITLE,
-            extra_env="") -> "Session":
+            extra_env="", model="") -> "Session":
         now = _now()
         return cls({"id": uuid.uuid4().hex[:12], "kind": kind, "agent_id": agent_id,
                     "title": title, "workspace": str(workspace), "created": now, "updated": now,
-                    "settings": settings, "env": environment(workspace) + extra_env,
+                    "settings": settings, "env": environment(workspace, model) + extra_env,
                     "messages": [{"role": "system", "content": SYSTEM_PROMPT}]})
 
     @property
@@ -312,6 +403,8 @@ class Run:
         self.state = {"state": "running", "phase": "start"}
         self.calls = []           # (call, digest of its result) of the last tool calls that ran
         self.repeats = 0          # calls skipped as repeats
+        self.goal_checks = 0      # failed goal checks in this turn
+        self.goal_unboxed = False # the user let the goal check run without the sandbox
         self._cond = threading.Condition()
         self._decisions = {}
 
@@ -462,7 +555,7 @@ class Hub:
         settings = settings or {"effort": config.effort_of(self.cfg),
                                 "approval": self.cfg["approval"]}
         s = Session.new(root.resolve(), settings, kind=kind, agent_id=agent_id, title=title,
-                        extra_env=extra_env)
+                        extra_env=extra_env, model=models.label(self.cfg.get("model") or ""))
         s.save()
         with self._lock:
             self._sessions[s.id] = s
@@ -483,9 +576,24 @@ class Hub:
                     s.settings.pop("thinking", None)
                 if settings.get("approval") in ("ask", "edits", "all"):
                     s.settings["approval"] = settings["approval"]
+                if isinstance(settings.get("goal"), str):
+                    self._set_goal(s, settings["goal"])
             ch.publish({"type": "session", "meta": s.meta()})
         self._save(s)
         return s
+
+    def _set_goal(self, s, goal: str):
+        goal = " ".join(goal.split())[:MAX_GOAL]
+        if goal == (s.settings.get("goal") or ""):
+            return
+        if goal:
+            s.settings["goal"] = goal
+            self._add(s, {"type": "notice", "level": "info",
+                          "text": f"Goal set: `{goal}`. Whenever Kopernikus thinks it is done, it "
+                                  "runs this command and keeps working until it passes."})
+        else:
+            s.settings.pop("goal", None)
+            self._add(s, {"type": "notice", "level": "info", "text": "Goal cleared."})
 
     def delete(self, sid: str):
         if sid in self._runs:
@@ -912,6 +1020,10 @@ class Hub:
                     outcome = "stopped"
                     break
                 if not more and not self._has_steered(s):
+                    if self._goal_round(s, run, ws):
+                        continue
+                    if run.outcome:
+                        outcome = run.outcome
                     break
         except Cancelled:
             outcome = "stopped"
@@ -1016,6 +1128,62 @@ class Hub:
         intro = ("[The user attached images. You cannot see them directly; below is what is in "
                  "them, as described by an image reader.]")
         return "\n\n".join([text or "(see the attached image)", intro] + blocks)
+
+    def _goal_round(self, s: Session, run: Run, ws: Workspace) -> bool:
+        """The model thinks it is done. If the chat has a goal, run its check command: True
+        when the model should keep working (the check failed, or a message came in)."""
+        goal = (s.settings.get("goal") or "").strip()
+        if not goal or run.stop or run.outcome or run.abandoned:
+            return False
+        if run.interrupt:
+            return True                 # a message sent now comes first; the check comes later
+        args = {"command": goal, "timeout": GOAL_TIMEOUT}
+        item = self._add(s, {"type": "tool", "name": "run_command", "args": {"command": goal},
+                             "status": "pending", "goal": True})
+        sandbox = None
+        if self.cfg.get("sandbox", True) and not run.goal_unboxed:
+            # the same sandbox a command of the model's own gets: what it runs may be code
+            # the model just wrote
+            d = policy.decide("run_command", {"command": goal}, "all", self.cfg, [], ws.root)
+            sandbox = d.get("sandbox") or "write"
+        result = self._execute(s, run, ws, item, "run_command", args, sandbox)
+        if result.display.get("sandbox_blocked") and not run.halted():
+            result = self._escalate(s, run, ws, item, "run_command", args, sandbox, result)
+            if not run.halted() and not run.outcome:
+                if "exit_code" not in result.display:
+                    self._add(s, {"type": "notice", "level": "warn",
+                                  "text": "Goal check skipped: it needs to run without the sandbox."})
+                    return False
+                run.goal_unboxed = True
+        if run.stop or run.outcome or run.abandoned:
+            return False
+        if run.interrupt:
+            return True
+        if result.ok and result.display.get("exit_code") == 0:
+            s.settings.pop("goal", None)
+            self._add(s, {"type": "notice", "level": "info", "text": f"Goal met: `{goal}` passes."})
+            self._publish_meta(s)
+            self._save(s)
+            return False
+        run.goal_checks += 1
+        if run.goal_checks >= GOAL_CHECKS:
+            self._add(s, {"type": "notice", "level": "warn",
+                          "text": f"Goal not met after {GOAL_CHECKS} checks: `{goal}` still fails. "
+                                  "Look at its output, then send “continue” to keep going."})
+            return False
+        out = str(result.content)
+        if len(out) > GOAL_OUTPUT:
+            out = "[…]\n" + out[-GOAL_OUTPUT:]
+        s.messages.append({"role": "user", "content": (
+            f"[Goal check {run.goal_checks} of {GOAL_CHECKS}] The user's goal is that the command "
+            f"`{goal}` passes. It still fails:\n\n{out}\n\nKeep working until it passes. Fix the "
+            "cause; do not change, weaken or skip the check itself.")})
+        # shown on the check's own line: a notice would stand below the whole turn
+        self._patch(s, item, detail=f"{result.display.get('detail') or 'failed'} · not met yet "
+                                    f"({run.goal_checks} of {GOAL_CHECKS})")
+        run.fresh = True
+        self._save(s)
+        return True
 
     def _has_steered(self, s) -> bool:
         with self._lock:

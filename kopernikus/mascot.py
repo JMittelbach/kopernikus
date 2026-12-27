@@ -3,6 +3,10 @@ telescope. Plain data so the terminal UI and the README art can draw it; the web
 the same sprite in web/mascot.js (a test keeps the two equal). One string per pixel row,
 one character per pixel, "." is transparent. 16 x 16 pixels."""
 
+import math
+
+from . import sky
+
 # o outline   h/H hat (dark/light)   s hat star   k skin   c cheeks   e eyes
 # r/R robe (dark/light)   t/T telescope (gold/brown)   g lens   b boots
 PALETTE = {
@@ -221,20 +225,117 @@ HEART = [
     "...o...",
 ]
 
-# Colors of the new pixels: sparkles, the dragon, the visitor, bats and hearts.
+# Late at night an owl keeps him company on the welcome screen, blinking now and then.
+OWL = [
+    [
+        ".o.....o.",
+        "oPo...oPo",
+        "oPPoooPPo",
+        "oPPPPPPPo",
+        "oFFPPPFFo",
+        "oFoPfPoFo",
+        "oPPPfPPPo",
+        "oPZZZZZPo",
+        "oPZMZMZPo",
+        "oPZZMZZPo",
+        ".oPZZZPo.",
+        "..ooooo..",
+        "..f...f..",
+    ],
+    [
+        ".o.....o.",
+        "oPo...oPo",
+        "oPPoooPPo",
+        "oPPPPPPPo",
+        "oPPPPPPPo",
+        "oMMPfPMMo",
+        "oPPPfPPPo",
+        "oPZZZZZPo",
+        "oPZMZMZPo",
+        "oPZZMZZPo",
+        ".oPZZZPo.",
+        "..ooooo..",
+        "..f...f..",
+    ],
+]
+
+# On Friday the 13th a black cat walks across the welcome screen (two steps).
+CAT = [
+    [
+        "m...............",
+        "m............m.m",
+        ".m...........mmm",
+        "..m..........mmm",
+        "..mmmmmmmmmmmmIm",
+        "..mmmmmmmmmmmmmm",
+        "...mmmmmmmmmmm..",
+        "...m.m.....m.m..",
+    ],
+    [
+        "m...............",
+        "m............m.m",
+        ".m...........mmm",
+        "..m..........mmm",
+        "..mmmmmmmmmmmmIm",
+        "..mmmmmmmmmmmmmm",
+        "...mmmmmmmmmmm..",
+        "....mm......mm..",
+    ],
+]
+
+# A comet, very rarely, with its tail behind it.
+COMET = [
+    "....UU.......UUU....................q...",
+    "...........UU.UUq...qqqqq...q..q...qQq..",
+    "....U...U.UUU.UUqqqqqqqqqqqQQQQQQQQQwQq.",
+    "......U...UU.UUUqqq..qq..qq.qqqq...qQq..",
+    "..U.UU.U...U.UUU.U.UU...............q...",
+]
+
+# The Moon as it is tonight (moon_rows): its dark seas, as offsets from the center of a
+# disc of radius 6 (y down), so the familiar face shows even this small.
+MOON_R = 6
+MOON_SEAS = [[-2, -3], [-1, -3], [-2, -2], [1, -2], [2, -1], [1, 0], [4, -1], [-3, 0], [-4, 1], [-3, 1], [-1, 2]]
+
+# The orrery (/orrery): the Sun and the six planets Copernicus knew, on thin orbits
+# (not to scale), at the places sky.heliocentric() gives for today.
+ORRERY_SIZE = [47, 43]       # width, height: room for Saturn's rings left and right
+ORRERY_PLANETS = [["Mercury", 4], ["Venus", 7], ["Earth", 10], ["Mars", 13], ["Jupiter", 16], ["Saturn", 19]]
+ORRERY_SPRITES = {
+    "Sun": [".SSS.", "SSYSS", "SYYYS", "SSYSS", ".SSS."],
+    "Mercury": ["i"],
+    "Venus": [".v.", "vvv", ".v."],
+    "Earth": [".E.", "EzE", ".E."],
+    "Mars": ["x"],
+    "Jupiter": [".BBB.", "BBBBB", "CCCCC", "BBBBB", ".BBB."],
+    "Saturn": ["..NNN..", "KKNNNKK", "..NNN.."],
+}
+
+# Colors of the new pixels: sparkles, the dragon, the visitor, bats, hearts, the Moon,
+# the orrery, the owl and the cat.
 ART_PALETTE = {"w": "#ffffff", "y": "#fff1a8", "G": "#3ddc97", "D": "#1f9e6e", "L": "#d4f8e4", "W": "#178a5c",
                "V": "#5ff0b0", "n": "#fff4d6", "f": "#ff8a3d", "F": "#ffd166",
                "u": "#a9b1d6", "U": "#6c74a3", "q": "#5cc8ff", "Q": "#d4f2ff", "p": "#ff6fb1",
-               "X": "#6b5a8e", "j": "#ff5c8a", "J": "#ffc2d4"}
-# On white, white sparkles would vanish: gold instead.
+               "X": "#6b5a8e", "j": "#ff5c8a", "J": "#ffc2d4",
+               "l": "#f4ecd0", "a": "#cfc39d", "d": "#2b2452",
+               "O": "#2c2554", "S": "#ffd166", "Y": "#fff1a8", "i": "#b9b4ab", "v": "#f1d38b", "E": "#4fb3ff",
+               "z": "#3ddc97", "x": "#ff6b4a", "B": "#e7c09a", "C": "#b5835a", "N": "#f0d58e", "K": "#c4a46a",
+               "P": "#8b6b4f", "Z": "#e8d5ae", "M": "#5a4230", "m": "#3a3150", "I": "#9cff57"}
+# On white, white sparkles would vanish: gold instead (and the pale Moon turns golden).
 ART_PALETTE_LIGHT = {**ART_PALETTE, "w": "#f5b400", "y": "#ffc93c", "L": "#a8ebc6", "n": "#e9d9a8",
-                     "Q": "#9fdcff", "X": "#4a3b6b", "J": "#ff9fbb"}
+                     "Q": "#9fdcff", "X": "#4a3b6b", "J": "#ff9fbb",
+                     "l": "#e0b84a", "a": "#c79c33", "d": "#e6e0f5",
+                     "O": "#d4cdee", "S": "#f5b400", "Y": "#ffd34d", "i": "#8e887d", "v": "#d8a842", "E": "#2a86d6",
+                     "z": "#1f9e6e", "x": "#e04a2a", "B": "#c99a68", "C": "#9a6a40", "N": "#d4b25e", "K": "#a8874a",
+                     "Z": "#d6bf92", "m": "#1d1828", "I": "#3fae1f"}
 
 # Hats for special days: colors for the hat (h, H), its star (s), the tip and the brim.
 HATS = {
     "xmas": {"h": "#d63b3b", "H": "#ff7a7a", "s": "#d63b3b", "tip": "#ffffff", "brim": "#f4f1ff"},
     "birthday": {"h": "#ff6fb1", "H": "#ffc2df", "s": "#ffd166", "tip": "#ffd166", "brim": None},
     "halloween": {"h": "#ff8c1a", "H": "#ffb35c", "s": "#3a2410", "tip": "#3ddc97", "brim": "#2b1a3a"},
+    # the December solstice falls in the Christmas days: he keeps the Christmas hat
+    "solstice_december": {"h": "#d63b3b", "H": "#ff7a7a", "s": "#d63b3b", "tip": "#ffffff", "brim": "#f4f1ff"},
 }
 
 # A line on the welcome screen (and under the terminal's banner) on special days.
@@ -245,7 +346,35 @@ FUN_LINES = {
     "halloween": "Happy Halloween! Even the dragon dressed up.",
     "perseids": "The Perseids are falling tonight. Make a wish.",
     "eclipse": "A solar eclipse today! Copernicus would have loved this.",
+    "aprilfools": "Geocentric day! Today the Sun goes around the Earth. Tomorrow Kopernikus fixes it.",
+    "friday13": "Friday the 13th. Omens are not science, but mind the black cat.",
+    "equinox_march": "The March equinox: day and night are nearly equal today.",
+    "solstice_june": "The June solstice: the longest day in the north, the shortest night for stargazing.",
+    "equinox_september": "The September equinox: day and night are nearly equal again.",
+    "solstice_december": "The December solstice: the longest night of the year in the north. Perfect for stargazing.",
+    "fullmoon": "Full Moon tonight: bright enough to read by, too bright for faint stars.",
+    "newmoon": "New Moon tonight: the darkest sky of the month for faint galaxies.",
+    "owl": "Burning the midnight oil? The seeing is best after midnight.",
 }
+
+# The astronomer's logbook (/eggs): every secret, in the order it lists them.
+EGGS = [
+    ["dragon", "Kopernikus's dragon"],
+    ["golddragon", "The golden dragon"],
+    ["ufo", "A visitor from far away"],
+    ["abducted", "A trip aboard the visitor"],
+    ["comet", "A comet"],
+    ["meteors", "A meteor shower"],
+    ["eclipse", "A total eclipse"],
+    ["orrery", "The orrery"],
+    ["moon", "The Moon up close"],
+    ["party", "A party in the observatory"],
+    ["hearts", "A thank-you"],
+    ["owl", "The night owl"],
+    ["cat", "A black cat"],
+    ["geocentric", "Geocentric day"],
+    ["holiday", "Kopernikus dressed up"],
+]
 
 # Total solar eclipses (in UTC dates): the welcome sky shows one on these days.
 ECLIPSES = ("2026-08-12", "2027-08-02", "2028-07-22", "2030-11-25", "2031-11-14", "2033-03-30")
@@ -263,6 +392,10 @@ VERBS = {
              "Turning the telescope", "Casting a spell"],
     "dance": ["Dancing the orbit waltz", "Doing the moonwalk", "Spinning like Saturn", "Twirling", "Doing the comet shuffle"],
     "night": ["Burning the midnight oil", "Counting stars by night", "Working the night shift", "Watching the night sky"],
+    # 1 April: the old way
+    "geo": ["Adding epicycles", "Consulting Ptolemy", "Polishing the crystal spheres", "Holding the Earth still",
+            "Turning the heavens", "Walking the Sun around", "Drawing deferents", "Adding more epicycles",
+            "Explaining retrograde Mars"],
 }
 VERB_SECONDS = 6       # one word for this long, then the next
 
@@ -303,14 +436,97 @@ def wizard_frame(pose: str = "rest", sparkle: int = 0, flip: bool = False, dy: i
     return [r[::-1] for r in rows] if flip else rows
 
 
-def fun_verb(kind: str, seed: float, now: float, night: bool = False) -> str:
+def fun_verb(kind: str, seed: float, now: float, night: bool = False, today=None) -> str:
     """The playful word for this moment of a turn: the same for VERB_SECONDS, then the next,
-    starting at a place that depends on the turn (seed)."""
+    starting at a place that depends on the turn (seed). On 1 April (today, or the date
+    given) the words are geocentric."""
+    import datetime
     words = VERBS.get(kind) or VERBS["work"]
+    d = today or datetime.date.today()
+    if (d.month, d.day) == (4, 1) and kind != "dance":
+        words = VERBS["geo"]
     slot = int(max(0.0, now - seed) // VERB_SECONDS)
     if night and slot % 3 == 2:
         words = VERBS["night"]
     return words[(int(seed) + slot) % len(words)]
+
+
+def perch(rows, pet, gap: int = 1) -> list[str]:
+    """Rows with a small companion (the owl, the cat) standing to their right, feet level."""
+    h, w, pw = max(len(rows), len(pet)), len(rows[0]), len(pet[0])
+    left = ["." * w] * (h - len(rows)) + list(rows)
+    right = ["." * pw] * (h - len(pet)) + list(pet)
+    return [a + "." * gap + b for a, b in zip(left, right)]
+
+
+def _stamp(grid, sprite, cx, cy):
+    """Draw a sprite centered on (cx, cy) into a grid of letters."""
+    x0, y0 = cx - len(sprite[0]) // 2, cy - len(sprite) // 2
+    for y, row in enumerate(sprite):
+        for x, ch in enumerate(row):
+            if ch != "." and 0 <= y0 + y < len(grid) and 0 <= x0 + x < len(grid[0]):
+                grid[y0 + y][x0 + x] = ch
+
+
+def _ring(r: int) -> set:
+    """The pixels of a circle of radius r around (0, 0), one pixel thin (midpoint circle)."""
+    pts, x, y, d = set(), r, 0, 1 - r
+    while x >= y:
+        pts |= {(x, y), (y, x), (-y, x), (-x, y), (-x, -y), (-y, -x), (y, -x), (x, -y)}
+        y += 1
+        if d < 0:
+            d += 2 * y + 1
+        else:
+            x -= 1
+            d += 2 * (y - x) + 1
+    return pts
+
+
+def _orrery_base() -> list[str]:
+    """The orrery without its planets: thin faint orbits around the Sun."""
+    w, h = ORRERY_SIZE
+    cx, cy = w // 2, h // 2
+    grid = [["."] * w for _ in range(h)]
+    for _, r in ORRERY_PLANETS:
+        for x, y in _ring(r):
+            grid[cy + y][cx + x] = "O"
+    _stamp(grid, ORRERY_SPRITES["Sun"], cx, cy)
+    return ["".join(r) for r in grid]
+
+
+ORRERY_BASE = _orrery_base()
+
+
+def orrery_rows(when=None) -> list[str]:
+    """The orrery with each planet where it stands at `when` (default now)."""
+    grid = [list(r) for r in ORRERY_BASE]
+    lon = sky.heliocentric(when)
+    cx, cy = ORRERY_SIZE[0] // 2, ORRERY_SIZE[1] // 2
+    for name, r in ORRERY_PLANETS:
+        a = math.radians(lon[name])
+        _stamp(grid, ORRERY_SPRITES[name], cx + round(r * math.cos(a)), cy - round(r * math.sin(a)))
+    return ["".join(r) for r in grid]
+
+
+def moon_rows(e: float, r: int = MOON_R) -> list[str]:
+    """The Moon at elongation e (sky.elongation) as rows of palette letters, as seen from
+    the northern hemisphere: l lit, a the seas where they are lit, d the dark side."""
+    a = math.radians(e if e <= 180 else 360 - e)
+    side = 1 if e <= 180 else -1                 # waxing: lit on the right
+    seas = {tuple(s) for s in MOON_SEAS}
+    rows = []
+    for y in range(2 * r + 1):
+        row = ""
+        for x in range(2 * r + 1):
+            dx, dy = x - r, y - r
+            if dx * dx + dy * dy > r * r + r:    # a round disc of whole pixels
+                row += "."
+                continue
+            u, v = dx / (r + 0.5), dy / (r + 0.5)
+            lit = side * u >= math.sqrt(max(0.0, 1 - v * v)) * math.cos(a)
+            row += ("a" if (dx, dy) in seas else "l") if lit else "d"
+        rows.append(row)
+    return rows
 
 
 def art() -> dict:
@@ -320,18 +536,33 @@ def art() -> dict:
             "sparkles": [[list(p) for p in s] for s in SPARKLES], "dragon": DRAGON, "fire": [list(p) for p in FIRE],
             "palette": ART_PALETTE, "paletteLight": ART_PALETTE_LIGHT, "hats": HATS, "verbs": VERBS,
             "verbSeconds": VERB_SECONDS, "goldDragon": GOLD_DRAGON, "ufo": UFO, "bat": BAT, "heart": HEART,
-            "funLines": FUN_LINES, "eclipses": list(ECLIPSES)}
+            "funLines": FUN_LINES, "eclipses": list(ECLIPSES), "owl": OWL, "cat": CAT, "comet": COMET,
+            "moonR": MOON_R, "moonSeas": MOON_SEAS, "phases": list(sky.PHASES),
+            "seasons": [[m, n] for m, n in sky.SEASONS],
+            "planets": {k: [list(b), list(r)] for k, (b, r) in sky.PLANETS.items()},
+            "orrery": {"size": ORRERY_SIZE, "planets": ORRERY_PLANETS, "sprites": ORRERY_SPRITES,
+                       "base": ORRERY_BASE},
+            "eggs": EGGS}
 
 
-def fun_day(today=None):
-    """Today's occasion, as in the web app: "xmas" (20 to 26 December), "newyear"
-    (31 December and 1 January), "birthday" (Copernicus, born 19 February 1473),
-    "eclipse" (a total solar eclipse), "piday" (14 March), "halloween" (31 October),
-    "perseids" (11 to 13 August) or None."""
+def fun_day(today=None, hour=None):
+    """Today's occasion, as in the web app; the first that applies wins: "eclipse" (a
+    total solar eclipse), "solstice_december" (it falls in the Christmas days and keeps
+    the Christmas hat), "xmas" (20 to 26 December), "newyear" (31 December, 1 January),
+    "birthday" (Copernicus, born 19 February 1473), "piday" (14 March), "aprilfools"
+    (1 April, geocentric day), "friday13", "halloween" (31 October), "perseids" (11 to 13
+    August), the other equinoxes and solstices, "fullmoon" or "newmoon", and between 1 and
+    5 in the morning "owl". Without a date it is now; with a date but no hour, no owl."""
     import datetime
-    d = today or datetime.date.today()
+    if today is None:
+        now = datetime.datetime.now()
+        today, hour = now.date(), (now.hour if hour is None else hour)
+    d = today
     if d.isoformat() in ECLIPSES:
         return "eclipse"
+    season = sky.season_on(d)
+    if season == "solstice_december":
+        return season
     if d.month == 12 and 20 <= d.day <= 26:
         return "xmas"
     if (d.month, d.day) in ((12, 31), (1, 1)):
@@ -340,10 +571,21 @@ def fun_day(today=None):
         return "birthday"
     if (d.month, d.day) == (3, 14):
         return "piday"
+    if (d.month, d.day) == (4, 1):
+        return "aprilfools"
+    if d.day == 13 and d.weekday() == 4:
+        return "friday13"
     if (d.month, d.day) == (10, 31):
         return "halloween"
     if d.month == 8 and 11 <= d.day <= 13:
         return "perseids"
+    if season:
+        return season
+    moon = sky.moon_on(d)
+    if moon:
+        return moon
+    if hour is not None and 1 <= hour < 5:
+        return "owl"
     return None
 
 

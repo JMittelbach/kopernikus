@@ -183,7 +183,27 @@
       "p": "#ff6fb1",
       "X": "#6b5a8e",
       "j": "#ff5c8a",
-      "J": "#ffc2d4"
+      "J": "#ffc2d4",
+      "l": "#f4ecd0",
+      "a": "#cfc39d",
+      "d": "#2b2452",
+      "O": "#2c2554",
+      "S": "#ffd166",
+      "Y": "#fff1a8",
+      "i": "#b9b4ab",
+      "v": "#f1d38b",
+      "E": "#4fb3ff",
+      "z": "#3ddc97",
+      "x": "#ff6b4a",
+      "B": "#e7c09a",
+      "C": "#b5835a",
+      "N": "#f0d58e",
+      "K": "#c4a46a",
+      "P": "#8b6b4f",
+      "Z": "#e8d5ae",
+      "M": "#5a4230",
+      "m": "#3a3150",
+      "I": "#9cff57"
     },
     "paletteLight": {
       "w": "#f5b400",
@@ -203,7 +223,27 @@
       "p": "#ff6fb1",
       "X": "#4a3b6b",
       "j": "#ff5c8a",
-      "J": "#ff9fbb"
+      "J": "#ff9fbb",
+      "l": "#e0b84a",
+      "a": "#c79c33",
+      "d": "#e6e0f5",
+      "O": "#d4cdee",
+      "S": "#f5b400",
+      "Y": "#ffd34d",
+      "i": "#8e887d",
+      "v": "#d8a842",
+      "E": "#2a86d6",
+      "z": "#1f9e6e",
+      "x": "#e04a2a",
+      "B": "#c99a68",
+      "C": "#9a6a40",
+      "N": "#d4b25e",
+      "K": "#a8874a",
+      "P": "#8b6b4f",
+      "Z": "#d6bf92",
+      "M": "#5a4230",
+      "m": "#1d1828",
+      "I": "#3fae1f"
     },
     "hats": {
       "xmas": {
@@ -226,6 +266,13 @@
         "s": "#3a2410",
         "tip": "#3ddc97",
         "brim": "#2b1a3a"
+      },
+      "solstice_december": {
+        "h": "#d63b3b",
+        "H": "#ff7a7a",
+        "s": "#d63b3b",
+        "tip": "#ffffff",
+        "brim": "#f4f1ff"
       }
     },
     "verbs": {
@@ -281,6 +328,17 @@
         "Counting stars by night",
         "Working the night shift",
         "Watching the night sky"
+      ],
+      "geo": [
+        "Adding epicycles",
+        "Consulting Ptolemy",
+        "Polishing the crystal spheres",
+        "Holding the Earth still",
+        "Turning the heavens",
+        "Walking the Sun around",
+        "Drawing deferents",
+        "Adding more epicycles",
+        "Explaining retrograde Mars"
       ]
     },
     "verbSeconds": 6,
@@ -345,7 +403,16 @@
       "piday": "Happy π Day! 3.14159 26535 89793 23846…",
       "halloween": "Happy Halloween! Even the dragon dressed up.",
       "perseids": "The Perseids are falling tonight. Make a wish.",
-      "eclipse": "A solar eclipse today! Copernicus would have loved this."
+      "eclipse": "A solar eclipse today! Copernicus would have loved this.",
+      "aprilfools": "Geocentric day! Today the Sun goes around the Earth. Tomorrow Kopernikus fixes it.",
+      "friday13": "Friday the 13th. Omens are not science, but mind the black cat.",
+      "equinox_march": "The March equinox: day and night are nearly equal today.",
+      "solstice_june": "The June solstice: the longest day in the north, the shortest night for stargazing.",
+      "equinox_september": "The September equinox: day and night are nearly equal again.",
+      "solstice_december": "The December solstice: the longest night of the year in the north. Perfect for stargazing.",
+      "fullmoon": "Full Moon tonight: bright enough to read by, too bright for faint stars.",
+      "newmoon": "New Moon tonight: the darkest sky of the month for faint galaxies.",
+      "owl": "Burning the midnight oil? The seeing is best after midnight."
     },
     "eclipses": [
       "2026-08-12",
@@ -354,6 +421,236 @@
       "2030-11-25",
       "2031-11-14",
       "2033-03-30"
+    ],
+    "owl": [
+      [
+        ".o.....o.",
+        "oPo...oPo",
+        "oPPoooPPo",
+        "oPPPPPPPo",
+        "oFFPPPFFo",
+        "oFoPfPoFo",
+        "oPPPfPPPo",
+        "oPZZZZZPo",
+        "oPZMZMZPo",
+        "oPZZMZZPo",
+        ".oPZZZPo.",
+        "..ooooo..",
+        "..f...f.."
+      ],
+      [
+        ".o.....o.",
+        "oPo...oPo",
+        "oPPoooPPo",
+        "oPPPPPPPo",
+        "oPPPPPPPo",
+        "oMMPfPMMo",
+        "oPPPfPPPo",
+        "oPZZZZZPo",
+        "oPZMZMZPo",
+        "oPZZMZZPo",
+        ".oPZZZPo.",
+        "..ooooo..",
+        "..f...f.."
+      ]
+    ],
+    "cat": [
+      [
+        "m...............",
+        "m............m.m",
+        ".m...........mmm",
+        "..m..........mmm",
+        "..mmmmmmmmmmmmIm",
+        "..mmmmmmmmmmmmmm",
+        "...mmmmmmmmmmm..",
+        "...m.m.....m.m.."
+      ],
+      [
+        "m...............",
+        "m............m.m",
+        ".m...........mmm",
+        "..m..........mmm",
+        "..mmmmmmmmmmmmIm",
+        "..mmmmmmmmmmmmmm",
+        "...mmmmmmmmmmm..",
+        "....mm......mm.."
+      ]
+    ],
+    "comet": [
+      "....UU.......UUU....................q...",
+      "...........UU.UUq...qqqqq...q..q...qQq..",
+      "....U...U.UUU.UUqqqqqqqqqqqQQQQQQQQQwQq.",
+      "......U...UU.UUUqqq..qq..qq.qqqq...qQq..",
+      "..U.UU.U...U.UUU.U.UU...............q..."
+    ],
+    "moonR": 6,
+    "moonSeas": [[-2, -3], [-1, -3], [-2, -2], [1, -2], [2, -1], [1, 0], [4, -1], [-3, 0], [-4, 1], [-3, 1], [-1, 2]],
+    "phases": [
+      "New Moon",
+      "Waxing Crescent",
+      "First Quarter",
+      "Waxing Gibbous",
+      "Full Moon",
+      "Waning Gibbous",
+      "Last Quarter",
+      "Waning Crescent"
+    ],
+    "seasons": [[0, "equinox_march"], [90, "solstice_june"], [180, "equinox_september"], [270, "solstice_december"]],
+    "planets": {
+      "Mercury": [[0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], [3.7e-07, 1.906e-05, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
+      "Venus": [[0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255], [3.9e-06, -4.107e-05, -0.0007889, 58517.81538729, 0.00268329, -0.27769418]],
+      "Earth": [[1.00000261, 0.01671123, -1.531e-05, 100.46457166, 102.93768193, 0.0], [5.62e-06, -4.392e-05, -0.01294668, 35999.37244981, 0.32327364, 0.0]],
+      "Mars": [[1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [1.847e-05, 7.882e-05, -0.00813131, 19140.30268499, 0.44441088, -0.29257343]],
+      "Jupiter": [[5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106]],
+      "Saturn": [[9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]]
+    },
+    "orrery": {
+      "size": [47, 43],
+      "planets": [["Mercury", 4], ["Venus", 7], ["Earth", 10], ["Mars", 13], ["Jupiter", 16], ["Saturn", 19]],
+      "sprites": {
+        "Sun": [
+          ".SSS.",
+          "SSYSS",
+          "SYYYS",
+          "SSYSS",
+          ".SSS."
+        ],
+        "Mercury": [
+          "i"
+        ],
+        "Venus": [
+          ".v.",
+          "vvv",
+          ".v."
+        ],
+        "Earth": [
+          ".E.",
+          "EzE",
+          ".E."
+        ],
+        "Mars": [
+          "x"
+        ],
+        "Jupiter": [
+          ".BBB.",
+          "BBBBB",
+          "CCCCC",
+          "BBBBB",
+          ".BBB."
+        ],
+        "Saturn": [
+          "..NNN..",
+          "KKNNNKK",
+          "..NNN.."
+        ]
+      },
+      "base": [
+        "...............................................",
+        "...............................................",
+        "...................OOOOOOOOO...................",
+        "................OOO.........OOO................",
+        "..............OO...............OO..............",
+        ".............O......OOOOOOO......O.............",
+        "...........OO....OOO.......OOO....OO...........",
+        "..........O....OO.............OO....O..........",
+        ".........O....O.....OOOOOOO.....O....O.........",
+        "........O...OO...OOO.......OOO...OO...O........",
+        "........O..O....O.............O....O..O........",
+        ".......O...O...O....OOOOOOO....O...O...O.......",
+        "......O...O...O...OO.......OO...O...O...O......",
+        "......O..O...O...O...........O...O...O..O......",
+        ".....O...O..O...O....OOOOO....O...O..O...O.....",
+        ".....O..O..O...O...OO.....OO...O...O..O..O.....",
+        ".....O..O..O..O...O.........O...O..O..O..O.....",
+        "....O...O..O..O..O....OOO....O..O..O..O...O....",
+        "....O..O..O..O...O..OO...OO..O...O..O..O..O....",
+        "....O..O..O..O..O...O.SSS.O...O..O..O..O..O....",
+        "....O..O..O..O..O..O.SSYSS.O..O..O..O..O..O....",
+        "....O..O..O..O..O..O.SYYYS.O..O..O..O..O..O....",
+        "....O..O..O..O..O..O.SSYSS.O..O..O..O..O..O....",
+        "....O..O..O..O..O...O.SSS.O...O..O..O..O..O....",
+        "....O..O..O..O...O..OO...OO..O...O..O..O..O....",
+        "....O...O..O..O..O....OOO....O..O..O..O...O....",
+        ".....O..O..O..O...O.........O...O..O..O..O.....",
+        ".....O..O..O...O...OO.....OO...O...O..O..O.....",
+        ".....O...O..O...O....OOOOO....O...O..O...O.....",
+        "......O..O...O...O...........O...O...O..O......",
+        "......O...O...O...OO.......OO...O...O...O......",
+        ".......O...O...O....OOOOOOO....O...O...O.......",
+        "........O..O....O.............O....O..O........",
+        "........O...OO...OOO.......OOO...OO...O........",
+        ".........O....O.....OOOOOOO.....O....O.........",
+        "..........O....OO.............OO....O..........",
+        "...........OO....OOO.......OOO....OO...........",
+        ".............O......OOOOOOO......O.............",
+        "..............OO...............OO..............",
+        "................OOO.........OOO................",
+        "...................OOOOOOOOO...................",
+        "...............................................",
+        "..............................................."
+      ]
+    },
+    "eggs": [
+      [
+        "dragon",
+        "Kopernikus's dragon"
+      ],
+      [
+        "golddragon",
+        "The golden dragon"
+      ],
+      [
+        "ufo",
+        "A visitor from far away"
+      ],
+      [
+        "abducted",
+        "A trip aboard the visitor"
+      ],
+      [
+        "comet",
+        "A comet"
+      ],
+      [
+        "meteors",
+        "A meteor shower"
+      ],
+      [
+        "eclipse",
+        "A total eclipse"
+      ],
+      [
+        "orrery",
+        "The orrery"
+      ],
+      [
+        "moon",
+        "The Moon up close"
+      ],
+      [
+        "party",
+        "A party in the observatory"
+      ],
+      [
+        "hearts",
+        "A thank-you"
+      ],
+      [
+        "owl",
+        "The night owl"
+      ],
+      [
+        "cat",
+        "A black cat"
+      ],
+      [
+        "geocentric",
+        "Geocentric day"
+      ],
+      [
+        "holiday",
+        "Kopernikus dressed up"
+      ]
     ]
   };
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -363,24 +660,114 @@
   H.playful = () => !(H.S && H.S.config && H.S.config.playful === false);
   H.fun = { danceUntil: 0 };
 
-  /** Today's occasion, as fun_day() in mascot.py: eclipse (a total solar eclipse), xmas
-   *  (20 to 26 December), newyear (31 December, 1 January), birthday (Copernicus, born
-   *  19 February 1473), piday (14 March), halloween (31 October), perseids (11 to 13
-   *  August). ?funday=halloween tries one. */
+  // ---------------------------------------------------------------- the sky as it is
+  // As kopernikus/sky.py: the Moon's phase, the equinoxes and solstices, and where the
+  // planets stand around the Sun. Low-precision formulas, plenty for a picture.
+  const RAD = Math.PI / 180, J2000 = 2451545;
+  const mod = (x, m) => ((x % m) + m) % m;
+  const julian = (t) => t / 86400000 + 2440587.5;
+  function sunLon(d) {
+    const g = (357.529 + 0.98560028 * d) * RAD;
+    return mod(280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g), 360);
+  }
+  function moonLon(d) {
+    const mm = (134.963 + 13.064993 * d) * RAD, dd = (297.850 + 12.190749 * d) * RAD;
+    const f = (93.272 + 13.229350 * d) * RAD, g = (357.529 + 0.98560028 * d) * RAD;
+    return mod(218.316 + 13.176396 * d + 6.289 * Math.sin(mm) - 1.274 * Math.sin(mm - 2 * dd)
+      + 0.658 * Math.sin(2 * dd) + 0.214 * Math.sin(2 * mm) - 0.186 * Math.sin(g)
+      - 0.114 * Math.sin(2 * f), 360);
+  }
+  function elongation(t) { const d = julian(t) - J2000; return mod(moonLon(d) - sunLon(d), 360); }
+  function moonPhase(t = Date.now()) {
+    const e = elongation(t);
+    return { elongation: e, lit: (1 - Math.cos(e * RAD)) / 2, waxing: e < 180,
+      name: ART.phases[Math.floor(mod(e + 22.5, 360) / 45)], daysToFull: mod(180 - e, 360) / 12.190749 };
+  }
+  const crossed = (a, b, mark) => { if (b < a) b += 360; return (a < mark && mark <= b) || (a < mark + 360 && mark + 360 <= b); };
+  const midnights = (d) => [new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(),
+    new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()];
+  function moonOn(d) {
+    const [t0, t1] = midnights(d), e0 = elongation(t0), e1 = elongation(t1);
+    return crossed(e0, e1, 180) ? "fullmoon" : crossed(e0, e1, 0) ? "newmoon" : null;
+  }
+  function seasonOn(d) {
+    const [t0, t1] = midnights(d), l0 = sunLon(julian(t0) - J2000), l1 = sunLon(julian(t1) - J2000);
+    const hit = ART.seasons.find(([mark]) => crossed(l0, l1, mark));
+    return hit ? hit[1] : null;
+  }
+  /** Heliocentric ecliptic longitude (degrees) of each planet Copernicus knew. */
+  function heliocentric(t = Date.now()) {
+    const T = (julian(t) - J2000) / 36525, out = {};
+    for (const [name, [base, rate]] of Object.entries(ART.planets)) {
+      const [a, e, inc, lon, peri, node] = base.map((v, k) => v + rate[k] * T);
+      const m = mod(lon - peri + 180, 360) - 180, estar = e / RAD;
+      let ea = m + estar * Math.sin(m * RAD);
+      for (let k = 0; k < 30; k++) {
+        const de = (m - (ea - estar * Math.sin(ea * RAD))) / (1 - e * Math.cos(ea * RAD));
+        ea += de;
+        if (Math.abs(de) < 1e-9) break;
+      }
+      const xp = a * (Math.cos(ea * RAD) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(ea * RAD);
+      const w = (peri - node) * RAD, o = node * RAD, i = inc * RAD;
+      const x = (Math.cos(w) * Math.cos(o) - Math.sin(w) * Math.sin(o) * Math.cos(i)) * xp
+        + (-Math.sin(w) * Math.cos(o) - Math.cos(w) * Math.sin(o) * Math.cos(i)) * yp;
+      const y = (Math.cos(w) * Math.sin(o) + Math.sin(w) * Math.cos(o) * Math.cos(i)) * xp
+        + (-Math.sin(w) * Math.sin(o) + Math.cos(w) * Math.cos(o) * Math.cos(i)) * yp;
+      out[name] = mod(Math.atan2(y, x) / RAD, 360);
+    }
+    return out;
+  }
+  /** The Moon at elongation e as rows of palette letters, as moon_rows() in mascot.py. */
+  function moonRows(e, r = ART.moonR) {
+    const a = (e <= 180 ? e : 360 - e) * RAD, side = e <= 180 ? 1 : -1;
+    const seas = new Set(ART.moonSeas.map(([x, y]) => x + "," + y)), rows = [];
+    for (let y = 0; y <= 2 * r; y++) {
+      let row = "";
+      for (let x = 0; x <= 2 * r; x++) {
+        const dx = x - r, dy = y - r;
+        if (dx * dx + dy * dy > r * r + r) { row += "."; continue; }
+        const u = dx / (r + 0.5), v = dy / (r + 0.5);
+        const lit = side * u >= Math.sqrt(Math.max(0, 1 - v * v)) * Math.cos(a);
+        row += lit ? (seas.has(dx + "," + dy) ? "a" : "l") : "d";
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+  H.astro = { elongation, moonPhase, moonOn, seasonOn, heliocentric, moonRows };
+
+  const forcedDay = () => new URLSearchParams(location.search).get("funday") || H.store.get("funday");
+  /** Today's occasion, as fun_day() in mascot.py; the first that applies wins: eclipse (a
+   *  total solar eclipse), solstice_december (in the Christmas days, with the Christmas
+   *  hat), xmas (20 to 26 December), newyear (31 December, 1 January), birthday
+   *  (Copernicus, born 19 February 1473), piday (14 March), aprilfools (1 April, geocentric
+   *  day), friday13, halloween (31 October), perseids (11 to 13 August), the other
+   *  equinoxes and solstices, fullmoon or newmoon, and from 1 to 5 in the morning owl.
+   *  ?funday=halloween tries one. */
   H.funDay = function () {
-    const forced = new URLSearchParams(location.search).get("funday") || H.store.get("funday");
+    const forced = forcedDay();
     if (forced) return forced === "none" ? null : forced;
     const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
     const iso = `${d.getFullYear()}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     if (ART.eclipses.includes(iso)) return "eclipse";
+    const season = seasonOn(d);
+    if (season === "solstice_december") return season;
     if (m === 12 && day >= 20 && day <= 26) return "xmas";
     if ((m === 12 && day === 31) || (m === 1 && day === 1)) return "newyear";
     if (m === 2 && day === 19) return "birthday";
     if (m === 3 && day === 14) return "piday";
+    if (m === 4 && day === 1) return "aprilfools";
+    if (day === 13 && d.getDay() === 5) return "friday13";
     if (m === 10 && day === 31) return "halloween";
     if (m === 8 && day >= 11 && day <= 13) return "perseids";
-    return null;
+    if (season) return season;
+    const moon = moonOn(d);
+    if (moon) return moon;
+    const hour = d.getHours();
+    return hour >= 1 && hour < 5 ? "owl" : null;
   };
+  /** Late at night (1 to 5 am, or ?funday=owl) the owl keeps him company. */
+  const nightOwl = () => { const f = forcedDay(); if (f) return f === "owl"; const hr = new Date().getHours(); return hr >= 1 && hr < 5; };
   /** The welcome screen's line for today, if any. */
   H.funLine = () => (H.playful() ? ART.funLines[H.funDay()] || null : null);
   const funHat = () => { const d = H.funDay(); return H.playful() && ART.hats[d] ? d : null; };
@@ -430,8 +817,8 @@
     return (isLight ? ART.paletteLight : ART.palette)[ch] || PALETTE[ch] || "#ff00ff";
   }
 
-  function paint(rows, hat, swap) {
-    const isLight = light();
+  function paint(rows, hat, swap, dark) {
+    const isLight = !dark && light();
     let out = "";
     rows.forEach((row, y) => {
       let x = 0;
@@ -527,6 +914,12 @@
     el.setAttribute("aria-hidden", "true");
     el.innerHTML = `<svg class="mascot wz" width="${w * scale}" height="${hh * scale}" viewBox="0 0 ${w} ${hh}" shape-rendering="crispEdges">` +
       `${opts.stars ? STARS : ""}<g class="wz-body"></g></svg>`;
+    if (opts.stars && nightOwl() && H.playful() && !calm()) {      // the welcome wizard, late at night
+      el.classList.add("has-owl");
+      el.insertAdjacentHTML("beforeend", `<i class="w-owl" title="Hoo?">${spriteSvg("owl0", ART.owl[0], 3)}` +
+        `${spriteSvg("owl1", ART.owl[1], 3, "owl-shut")}</i>`);
+      found("owl");
+    }
     return new Wizard(el, opts.mode || "work", opts.hat === undefined ? funHat() : opts.hat);
   };
 
@@ -545,6 +938,7 @@
     const now = Date.now() / 1000;
     if (H.fun.danceUntil > Date.now()) kind = "dance";
     let words = ART.verbs[kind] || ART.verbs.work;
+    if (kind !== "dance" && H.funDay() === "aprilfools") { words = ART.verbs.geo; found("geocentric"); }
     const slot = Math.floor(Math.max(0, now - seed) / ART.verbSeconds);
     if (kind !== "dance" && new Date().getHours() < 5 && slot % 3 === 2) words = ART.verbs.night;
     return words[(Math.floor(seed) + slot) % words.length];
@@ -570,6 +964,8 @@
       if (flying || calm() || !H.playful()) return false;
       flying = true;
       const gold = opts.gold != null ? opts.gold : Math.random() < 1 / 15;
+      found("dragon");
+      if (gold) found("golddragon");
       const back = opts.back != null ? opts.back : Math.random() < 0.3;
       const scale = opts.scale || 3, w = 27 * scale, hgt = 15 * scale;
       const el = document.createElement("div");
@@ -637,6 +1033,7 @@
     const now = Date.now();
     for (const s of skies) {
       if (!s.el.isConnected) { skies.delete(s); continue; }
+      if (s.catAt && now >= s.catAt && !document.hidden) { cat(s.el); s.catAt = now + 25000 + Math.random() * 20000; }
       if (document.hidden || now < s.next) continue;
       if (s.day === "newyear") {
         const x = 12 + Math.random() * 76, y = 8 + Math.random() * 34, c = pick(CONFETTI);
@@ -651,27 +1048,40 @@
       } else {
         particle(s.el, "w-shoot", { left: (35 + Math.random() * 60).toFixed(1) + "%", top: (2 + Math.random() * 30).toFixed(1) + "%" });
         s.next = now + (s.day === "perseids" ? 700 + Math.random() * 1600 : 9000 + Math.random() * 16000);
-        // rarely a visitor instead (at most every 30 minutes)
-        if (s.day !== "perseids" && Math.random() < 0.02 && now - (H.store.get("ufo-at") || 0) > 1800000) {
-          H.store.set("ufo-at", now);
-          H.ufo();
+        if (s.day !== "perseids") {
+          // very rarely a comet instead (at most every hour), rarely a visitor (every 30 minutes)
+          if (Math.random() < 0.01 && now - (H.store.get("comet-at") || 0) > 3600000) {
+            H.store.set("comet-at", now);
+            H.comet();
+          } else if (Math.random() < 0.02 && now - (H.store.get("ufo-at") || 0) > 1800000) {
+            H.store.set("ufo-at", now);
+            H.ufo();
+          }
         }
       }
     }
     if (!skies.size) { clearInterval(skyTimer); skyTimer = 0; }
   }
+  /** The welcome sky: shooting stars and the day's extras, and tonight's Moon in the corner. */
   H.sky = function () {
     const el = document.createElement("div");
     el.className = "w-sky";
     el.setAttribute("aria-hidden", "true");
     if (!H.playful() || calm()) return el;
     const day = H.funDay();
-    if (day === "xmas") falling(el, 34, null);
+    if (day === "xmas" || day === "solstice_december") falling(el, 34, null);
     if (day === "birthday") falling(el, 30, CONFETTI);
-    skies.add({ el, day, next: Date.now() + (day === "newyear" ? 600 : 2500 + Math.random() * 5000) });
+    const s = { el, day, next: Date.now() + (day === "newyear" ? 600 : 2500 + Math.random() * 5000) };
+    if (day === "friday13") s.catAt = Date.now() + 2500;
+    skies.add(s);
     if (!skyTimer) skyTimer = setInterval(skyStep, 300);
     if (day === "eclipse" && !eclipsed) { eclipsed = true; setTimeout(() => H.eclipse(), 1800); }
-    return el;
+    if (ART.hats[day]) found("holiday");
+    if (day === "aprilfools") found("geocentric");
+    const sky = document.createDocumentFragment();
+    sky.append(el);
+    if (day !== "eclipse") sky.append(moonButton());
+    return sky;
   };
   let eclipsed = false;
 
@@ -682,6 +1092,43 @@
     if (!spriteCache.has(key)) spriteCache.set(key, paint(rows, null));
     const w = rows[0].length, hh = rows.length;
     return `<svg class="${cls}" width="${w * scale}" height="${hh * scale}" viewBox="0 0 ${w} ${hh}" shape-rendering="crispEdges">${spriteCache.get(key)}</svg>`;
+  }
+
+  // Tonight's Moon in the corner of the welcome sky; click it for the phase.
+  function moonButton() {
+    const p = moonPhase(), n = 2 * ART.moonR + 1, label = `${p.name}, ${Math.round(p.lit * 100)}% lit`;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "w-moon";
+    b.title = label;
+    b.setAttribute("aria-label", "The Moon tonight: " + label);
+    b.innerHTML = `<svg width="${n * 3}" height="${n * 3}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges">${paint(moonRows(p.elongation), null)}</svg>`;
+    b.addEventListener("click", () => H.moonNote());
+    return b;
+  }
+  /** What the Moon is doing tonight, as a toast (a click on the Moon, or /moon), as moon_note() in sky.py. */
+  H.moonNote = function () {
+    const p = moonPhase(), d = Math.round(p.daysToFull);
+    const when = d === 0 || d >= 30 ? "It is full about now." : d === 29 ? "It was full yesterday."
+      : d === 1 ? "Full Moon tomorrow." : `Full Moon in about ${d} days.`;
+    if (H.toast) H.toast(`${p.name}, ${Math.round(p.lit * 100)}% lit. ${when}`);
+    const m = document.querySelector(".w-moon");
+    if (m) { m.classList.remove("look"); void m.offsetWidth; m.classList.add("look"); }
+    found("moon");
+  };
+
+  // On Friday the 13th a black cat walks along the bottom of the welcome sky.
+  function cat(el) {
+    const c = document.createElement("i");
+    c.className = "w-cat";
+    let f = 0;
+    const draw = () => { c.innerHTML = spriteSvg("cat" + f, ART.cat[f], 3); };
+    draw();
+    const step = setInterval(() => { f ^= 1; draw(); }, 190);
+    el.append(c);
+    const a = c.animate([{ left: "-60px" }, { left: "calc(100% + 12px)" }], { duration: 11000, easing: "linear" });
+    a.onfinish = a.oncancel = () => { clearInterval(step); c.remove(); };
+    found("cat");
   }
 
   // A bat across the welcome sky (Halloween), flapping.
@@ -707,6 +1154,7 @@
   H.ufo = function () {
     if (ufoOut || calm() || !H.playful()) return false;
     ufoOut = true;
+    found("ufo");
     const scale = 3, w = 16 * scale;
     const el = document.createElement("button");
     el.type = "button";
@@ -729,6 +1177,7 @@
     return true;
   };
   function abduct(ufo, anim) {
+    found("abducted");
     const wiz = document.querySelector("#welcome .wizard svg");
     const beam = document.createElement("i");
     beam.className = "ufo-beam";
@@ -771,6 +1220,7 @@
   H.eclipse = function () {
     if (eclipsing || calm() || !H.playful()) return false;
     eclipsing = true;
+    found("eclipse");
     const R = 9, scale = 4, size = (R * 2 + 1) * scale;
     const el = document.createElement("div");
     el.className = "eclipse";
@@ -796,6 +1246,7 @@
   // ---------------------------------------------------------------- a meteor shower
   H.meteors = function (n = 26) {
     if (calm() || !H.playful()) return false;
+    found("meteors");
     const layer = document.createElement("div");
     layer.className = "meteors";
     layer.setAttribute("aria-hidden", "true");
@@ -812,6 +1263,7 @@
   // Thank him and a few hearts float up from where you typed.
   H.hearts = function (from) {
     if (calm() || !H.playful() || !from) return;
+    found("hearts");
     const r = from.getBoundingClientRect();
     for (let k = 0; k < 5; k++) {
       const p = document.createElement("i");
@@ -825,13 +1277,123 @@
   };
   H.isThanks = (text) => /^\s*(thanks|thank you|thank u|thx|ty|danke|dankeschön|danke schön|vielen dank|merci|gracias|grazie|cheers)\b/i.test(text || "") && (text || "").length < 120;
 
+  // ---------------------------------------------------------------- a comet
+  // Very rarely instead of a shooting star (or /comet): a comet with a long tail drifts
+  // slowly over the top of the window.
+  let cometOut = false;
+  H.comet = function () {
+    if (cometOut || calm() || !H.playful()) return false;
+    cometOut = true;
+    found("comet");
+    const scale = 4, w = ART.comet[0].length * scale;
+    const el = document.createElement("div");
+    el.className = "comet-fly";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = spriteSvg("comet", ART.comet, scale);
+    el.style.top = Math.round(44 + Math.random() * Math.max(30, innerHeight * 0.16)) + "px";
+    document.body.append(el);
+    const dist = innerWidth + w + 40;
+    const anim = el.animate([{ transform: `translate(${-w - 20}px, 0)` }, { transform: `translate(${Math.round(dist - w - 20)}px, 42px)` }],
+      { duration: 14000, easing: "linear" });
+    anim.onfinish = anim.oncancel = () => { el.remove(); cometOut = false; };
+    if (H.toast) setTimeout(() => H.toast("A comet! Make a wish, it won't be back for a while."), 1500);
+    return true;
+  };
+
+  // ---------------------------------------------------------------- the orrery
+  // /orrery (or /heliocentric): the Sun and the six planets Copernicus knew. A quick spin
+  // through the last two years, then they stop where they really stand today.
+  let orreryOut = false;
+  H.orrery = function () {
+    if (orreryOut || calm() || !H.playful()) return false;
+    orreryOut = true;
+    found("orrery");
+    const O = ART.orrery, [w, hh] = O.size, scale = 6, cx = Math.floor(w / 2), cy = Math.floor(hh / 2);
+    const planets = O.planets.map(([name, r]) => {
+      const rows = O.sprites[name];
+      return { name, r, ox: Math.floor(rows[0].length / 2), oy: Math.floor(rows.length / 2), rows,
+        color: ART.palette[rows.join("").replace(/\./g, "")[0]] };
+    });
+    const el = document.createElement("div");
+    el.className = "orrery";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="orr-card"><svg width="${w * scale}" height="${hh * scale}" viewBox="0 0 ${w} ${hh}" shape-rendering="crispEdges">` +
+      paint(O.base, null, null, true) + planets.map((p) => `<g class="orr-p">${paint(p.rows, null, null, true)}</g>`).join("") +
+      `</svg><div class="orr-date"></div><div class="orr-key">` +
+      planets.map((p) => `<span><i style="background:${p.color}"></i>${p.name}</span>`).join("") + `</div></div>`;
+    document.body.append(el);
+    const gs = [...el.querySelectorAll(".orr-p")], label = el.querySelector(".orr-date");
+    const place = (t) => {
+      const lon = heliocentric(t);
+      planets.forEach((p, k) => {
+        const a = lon[p.name] * RAD;
+        gs[k].setAttribute("transform", `translate(${cx + Math.round(p.r * Math.cos(a)) - p.ox} ${cy - Math.round(p.r * Math.sin(a)) - p.oy})`);
+      });
+      label.textContent = new Date(t).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });
+    };
+    const today = Date.now(), BACK = 730 * 86400000, SPIN = 5200, HOLD = 5600;
+    const start = performance.now();
+    let raf = 0, closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onKey, true);
+      el.classList.add("done");
+      setTimeout(() => { el.remove(); orreryOut = false; }, 1000);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const frame = (now) => {
+      const k = Math.min(1, (now - start) / SPIN), ease = 1 - Math.pow(1 - k, 3);     // fast, then settling on today
+      place(today - BACK * (1 - ease));
+      if (k < 1) raf = requestAnimationFrame(frame);
+      else {
+        if (H.toast) H.toast("De revolutionibus: the six planets Copernicus knew, as they stand today.");
+        setTimeout(close, HOLD);
+      }
+    };
+    place(today - BACK);
+    raf = requestAnimationFrame(frame);
+    el.querySelector(".orr-card").addEventListener("click", close);
+    document.addEventListener("keydown", onKey, true);
+    return true;
+  };
+
+  // ---------------------------------------------------------------- the astronomer's logbook
+  // Every hidden command and sky event writes itself in once it was seen; /eggs opens it.
+  function found(id) {
+    if (!ART.eggs.some(([k]) => k === id)) return;
+    const seen = H.store.get("eggs");
+    const list = Array.isArray(seen) ? seen : [];
+    if (list.includes(id)) return;
+    H.store.set("eggs", [...list, id]);
+    if (!H.store.get("eggs-hint")) {
+      H.store.set("eggs-hint", true);
+      if (H.toast) setTimeout(() => H.toast("Something new in the astronomer's logbook. /eggs opens it."), 3400);
+    }
+  }
+  H.found = found;
+  /** What was found so far, and how much is still out there. */
+  H.logbook = function () {
+    const seen = new Set(H.store.get("eggs") || []);
+    const n = ART.eggs.filter(([k]) => seen.has(k)).length;
+    H.modal({ title: "The astronomer's logbook", text: `${n} of ${ART.eggs.length} found`,
+      body: H.h("ul", { class: "logbook" }, ART.eggs.map(([k, name]) => (seen.has(k)
+        ? H.h("li", { class: "found" }, H.h("span", { class: "lb-mark" }, "✦"), name)
+        : H.h("li", {}, H.h("span", { class: "lb-mark" }, "·"), "???")))),
+      actions: [{ label: "Close", kind: "primary", value: true, submit: true }] });
+  };
+
   // ---------------------------------------------------------------- hidden commands
   // Typed in the chat box; not listed anywhere. Returns true when it was one.
   H.secret = function (text) {
     if (!H.playful()) return false;
     const cmd = (text || "").trim().toLowerCase();
+    const still = { "/eggs": () => H.logbook(), "/moon": () => H.moonNote() };      // nothing moves: fine with reduced motion
+    if (still[cmd]) { still[cmd](); return true; }
     const fns = { "/dragon": () => H.dragon.fly({ top: 90 }) || true, "/party": () => { H.party(); return true; },
-      "/ufo": () => H.ufo() || true, "/eclipse": () => H.eclipse() || true, "/meteors": () => H.meteors() || true };
+      "/ufo": () => H.ufo() || true, "/eclipse": () => H.eclipse() || true, "/meteors": () => H.meteors() || true,
+      "/comet": () => H.comet() || true, "/orrery": () => H.orrery() || true, "/heliocentric": () => H.orrery() || true };
     if (!fns[cmd]) return false;
     if (calm() && H.toast) H.toast("Your computer asks for reduced motion, so the sky stays still.");
     fns[cmd]();
@@ -851,6 +1413,7 @@
   });
   H.party = function () {
     if (!H.playful()) return;
+    found("party");
     for (const z of wizards) z.play("dance", 3);
     if (H.toast) H.toast("Party in the observatory!");
     if (calm()) return;

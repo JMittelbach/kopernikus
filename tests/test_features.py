@@ -359,6 +359,89 @@ class ApprovalTest(HubCase):
         self.assertEqual(tool["status"], "done")
 
 
+class GoalTest(HubCase):
+    """/goal <command>: the check runs whenever the model is done, until it passes."""
+
+    def test_keeps_working_until_the_check_passes(self):
+        hub = self.hub(["Done, I think.", call("write_file", path="done.txt", content="ok\n"), "Now it is done."])
+        s = hub.create(str(self.ws))
+        s.settings["approval"] = "all"
+        hub.update(s.id, settings={"goal": "test -f done.txt"})
+        self.assertEqual(s.settings["goal"], "test -f done.txt")
+        hub.send(s.id, "make the check pass")
+        self.wait_idle(hub, s.id)
+        checks = [it for it in s.items if it["type"] == "tool" and it.get("goal")]
+        self.assertEqual([c["args"]["command"] for c in checks], ["test -f done.txt"] * 2)
+        self.assertEqual([c["exit_code"] for c in checks], [1, 0])
+        notices = self.texts(s, "notice")
+        self.assertTrue(notices[0].startswith("Goal set: `test -f done.txt`"))
+        self.assertTrue(checks[0]["detail"].endswith(" · not met yet (1 of 5)"), checks[0]["detail"])
+        self.assertTrue(checks[0]["detail"].startswith("exit 1 · "))
+        self.assertEqual(len(notices), 2)                 # set and met; the failed check says it itself
+        self.assertEqual(notices[-1], "Goal met: `test -f done.txt` passes.")
+        self.assertNotIn("goal", s.settings)              # met: it does not run again next turn
+        told = self.engine.calls[1]["messages"][-1]
+        self.assertEqual(told["role"], "user")
+        self.assertTrue(told["content"].startswith("[Goal check 1 of 5]"))
+        self.assertIn("Exit code: 1", told["content"])
+        self.assertIn("do not change, weaken or skip the check", told["content"])
+        self.assertEqual(len(self.engine.calls), 3)
+
+    def test_gives_up_after_five_failed_checks(self):
+        hub = self.hub([])                                # the model always says "Done."
+        s = hub.create(str(self.ws))
+        hub.update(s.id, settings={"goal": "false"})
+        hub.send(s.id, "go")
+        self.wait_idle(hub, s.id)
+        checks = [it for it in s.items if it["type"] == "tool" and it.get("goal")]
+        self.assertEqual(len(checks), agent_mod.GOAL_CHECKS)
+        self.assertEqual(len(self.engine.calls), agent_mod.GOAL_CHECKS)
+        last = [it for it in s.items if it["type"] == "notice"][-1]
+        self.assertEqual(last["level"], "warn")
+        self.assertIn("Goal not met after 5 checks", last["text"])
+        self.assertEqual(s.settings["goal"], "false")      # kept for the next turn
+        hub.send(s.id, "continue")                         # a new turn starts counting again
+        self.wait_idle(hub, s.id)
+        checks = [it for it in s.items if it["type"] == "tool" and it.get("goal")]
+        self.assertEqual(len(checks), 2 * agent_mod.GOAL_CHECKS)
+
+    def test_set_clear_and_limits(self):
+        hub = self.hub([])
+        s = hub.create(str(self.ws))
+        hub.update(s.id, settings={"goal": "  python3   -m  unittest  "})
+        hub.update(s.id, settings={"goal": "python3 -m unittest"})      # the same: no second notice
+        self.assertEqual(s.settings["goal"], "python3 -m unittest")
+        self.assertEqual(len(self.texts(s, "notice")), 1)
+        hub.update(s.id, settings={"goal": "x" * 900})
+        self.assertEqual(len(s.settings["goal"]), agent_mod.MAX_GOAL)
+        hub.update(s.id, settings={"goal": ""})
+        self.assertNotIn("goal", s.settings)
+        self.assertEqual(self.texts(s, "notice")[-1], "Goal cleared.")
+        hub.update(s.id, settings={"goal": 5})                          # not a string: ignored
+        self.assertNotIn("goal", s.settings)
+        self.assertEqual(hub.get(s.id).meta()["settings"].get("goal"), None)
+
+    def test_no_goal_no_check(self):
+        hub = self.hub(["Done."])
+        s = hub.create(str(self.ws))
+        hub.send(s.id, "hi")
+        self.wait_idle(hub, s.id)
+        self.assertFalse(any(it["type"] == "tool" for it in s.items))
+
+    def test_stop_during_the_check_ends_the_turn(self):
+        hub = self.hub([])
+        s = hub.create(str(self.ws))
+        hub.update(s.id, settings={"goal": "sleep 30"})
+        hub.send(s.id, "go")
+        self.wait_for(lambda: any(it.get("goal") and it.get("status") == "running" for it in s.items))
+        t0 = time.time()
+        hub.stop(s.id)
+        self.wait_idle(hub, s.id)
+        self.assertLess(time.time() - t0, 10)
+        self.assertEqual(len([it for it in s.items if it.get("goal")]), 1)
+        self.assertEqual(s.settings["goal"], "sleep 30")
+
+
 class CompactionFlowTest(HubCase):
     def test_auto_compaction_clears_old_output_and_continues(self):
         (self.ws / "big.txt").write_text("\n".join(f"line {i} " + "x" * 60 for i in range(140)))

@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import platform_util, sandbox as sandboxing
+from . import files, platform_util, sandbox as sandboxing
 
 IGNORE_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache",
                ".pytest_cache", ".ruff_cache", ".tox", "dist", "build", ".next", ".idea",
@@ -45,8 +45,9 @@ TOOLS = [
          "depth": {"type": "integer", "description": "How many levels deep, default 2"}}, []),
     _fn("find_files", "Find files whose path matches a glob pattern, e.g. '**/*.py' or 'src/**/test_*.ts'.",
         {"pattern": {"type": "string"}}, ["pattern"]),
-    _fn("read_file", "Read a text file. Each output line starts with its line number and a tab "
-        "character; that prefix is not part of the file. For large files, read a line range.",
+    _fn("read_file", "Read a text file, or the text of a PDF, Word, Excel or PowerPoint file. "
+        "Each output line starts with its line number and a tab character; that prefix is not "
+        "part of the file. For large files, read a line range.",
         {"path": {"type": "string"},
          "start_line": {"type": "integer", "description": "First line, 1-based"},
          "end_line": {"type": "integer", "description": "Last line, inclusive"}}, ["path"]),
@@ -332,6 +333,8 @@ def _read_file(ws, path, start_line=None, end_line=None, should_stop=None):
     p = ws.path(path)
     if not p.is_file():
         raise ToolError(f"File not found: {path}")
+    if p.suffix.lower().lstrip(".") in files.DOCUMENT_EXTS:
+        return _read_document(ws, p, path, start_line, end_line)
     with open(p, "rb") as f:
         if b"\0" in f.read(8192):
             raise ToolError(f"{path} is a binary file")
@@ -368,6 +371,36 @@ def _read_file(ws, path, start_line=None, end_line=None, should_stop=None):
               else _n(total, "line"))
     return ToolResult((body or "(empty file)") + note,
                       display={"detail": detail, "output": body, "path": str(p), "line": start})
+
+
+def _read_document(ws, p, path, start_line=None, end_line=None):
+    """A PDF, Word, Excel or PowerPoint file as numbered lines of its text."""
+    text, kind = files.document_text(p)
+    if text is None:
+        raise ToolError(f"{path}: no text found ({kind}); a scanned PDF has none.")
+    lines = text.split("\n")
+    total = len(lines)
+    start = max(1, start_line or 1)
+    if start > total:
+        raise ToolError(f"The text of {path} has only {total} lines")
+    end = min(total, end_line or (start + MAX_READ_LINES - 1), start + MAX_READ_LINES - 1)
+    out, size = [], 0
+    for i in range(start, end + 1):
+        line = lines[i - 1]
+        if len(line) > 1000:
+            line = line[:1000] + " ...(line cut)"
+        size += len(line) + 7
+        if size > MAX_READ_CHARS and out:
+            break
+        out.append(f"{i:>5}\t{line}")
+        end = i
+    rel = ws.rel(p)
+    note = (f"\n[{rel}: text of a {kind}, lines {start}-{end} of {total}"
+            + (". Use start_line/end_line for more" if start > 1 or end < total else "")
+            + ". The edit tools cannot change this file type.]")
+    detail = f"{kind}, lines {start}–{end} of {total}"
+    return ToolResult("\n".join(out) + note,
+                      display={"detail": detail, "output": "\n".join(out), "path": str(p), "line": start})
 
 
 def _grep(ws, pattern, path=".", glob=None, should_stop=None):
@@ -449,7 +482,8 @@ def apply_edit(text: str, old_text: str, new_text: str, path: str) -> tuple:
     if n == 1:
         return text.replace(old_text, new_text, 1), text[:text.index(old_text)].count("\n") + 1, ""
     if n > 1:
-        raise ToolError(f"old_text occurs {n} times in {path}; include more surrounding lines.")
+        raise ToolError(f"old_text occurs {n} times in {path} (lines {_where(text, old_text)}); "
+                        "include more surrounding lines to pick one.")
     olines = old_text.strip("\n").split("\n")
     nlines = new_text.strip("\n").split("\n") if new_text.strip("\n") else []
     if all(_LINE_NO.match(l) for l in olines if l.strip()):
@@ -462,9 +496,15 @@ def apply_edit(text: str, old_text: str, new_text: str, path: str) -> tuple:
     hits = [i for i in range(len(flines) - len(key) + 1)
             if all(flines[i + j].strip() == key[j] for j in range(len(key)))]
     if not hits:
+        near = _closest(flines, key)
+        if near:
+            raise ToolError(f"old_text not found in {path}. The most similar lines are below "
+                            "(numbered like read_file); copy the part you mean exactly, without "
+                            f"the numbers, and try again:\n{near}")
         raise ToolError(f"old_text not found in {path}. Read the file again and copy the lines exactly.")
     if len(hits) > 1:
-        raise ToolError(f"old_text matches {len(hits)} places in {path}; include more surrounding lines.")
+        raise ToolError(f"old_text matches {len(hits)} places in {path} (lines "
+                        f"{', '.join(str(i + 1) for i in hits[:8])}); include more surrounding lines.")
     i = hits[0]
     j0 = next(j for j, k in enumerate(key) if k)
     have, want = _indent(flines[i + j0]), _indent(olines[j0])
@@ -479,6 +519,49 @@ def apply_edit(text: str, old_text: str, new_text: str, path: str) -> tuple:
 
     out = flines[:i] + [reindent(l) for l in nlines] + flines[i + len(key):]
     return "\n".join(out), i + 1, " (matched ignoring indentation)"
+
+
+def _where(text: str, snippet: str, limit: int = 8) -> str:
+    """The line numbers where snippet starts, e.g. '12, 40, 77'."""
+    out, at = [], text.find(snippet)
+    while at >= 0 and len(out) < limit:
+        out.append(str(text.count("\n", 0, at) + 1))
+        at = text.find(snippet, at + 1)
+    return ", ".join(out)
+
+
+def _closest(flines: list, key: list, context: int = 1) -> str:
+    """The lines of the file most like the stripped lines in key, numbered, or "" when
+    nothing comes close. Windows start where a line resembles one of key's lines."""
+    words = [k for k in key if k]
+    if not words or len(flines) > 20000:
+        return ""
+    want = "\n".join(words)
+    stripped = [l.strip() for l in flines]
+    anchors = set()
+    for j, k in enumerate(key):
+        if not k:
+            continue
+        m = difflib.SequenceMatcher(None, "", k, autojunk=False)
+        for i, line in enumerate(stripped):
+            if not line:
+                continue
+            m.set_seq1(line)
+            if m.real_quick_ratio() >= 0.6 and m.quick_ratio() >= 0.6 and m.ratio() >= 0.6:
+                anchors.add(max(0, i - j))
+        if len(anchors) > 200:
+            break
+    best, start = 0.0, -1
+    for i in sorted(anchors)[:400]:
+        window = "\n".join(l for l in stripped[i:i + len(key)] if l)
+        r = difflib.SequenceMatcher(None, window, want, autojunk=False).ratio()
+        if r > best:
+            best, start = r, i
+    if best < 0.4:
+        return ""
+    a = max(0, start - context)
+    b = min(len(flines), start + len(key) + context)
+    return "\n".join(f"{i + 1:>5}\t{flines[i]}" for i in range(a, b))
 
 
 def preview_edit(ws, name, args) -> dict:

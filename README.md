@@ -86,7 +86,7 @@ app of its own; in Chrome, *Install page as app* does the same.
 
 **In the terminal**, run `kop` in your project folder, or `kop "fix the failing test"`
 to start with a request. Type `/` for commands such as `/model`, `/effort`, `/mode`,
-`/resume`, `/rename`, `/diff` and `/commit`; type `exit` or press `Ctrl+D` to leave.
+`/goal`, `/resume`, `/rename`, `/diff` and `/commit`; type `exit` or press `Ctrl+D` to leave.
 `kop exec "…"` runs one request without the chat UI and prints the answer, for scripts.
 
 ![Kopernikus in the terminal: tool steps as compact lines (read calc.py, ran the tests, the assertion error), the model's explanation, and an approval box asking "Apply this edit?" with the diff and the options Yes, Yes allow all edits in this chat, and No and tell Kopernikus what to do instead](docs/assets/terminal.png)
@@ -96,6 +96,12 @@ it is doing (a reply, a command, an approval it waits for) and reads your messag
 `Tab` queues it instead, to be sent when the turn ends; a queued message has its own
 *Send now*. In the terminal, Enter queues and `Alt+Enter` sends now. `Esc` stops the
 turn, every time: a step that does not respond within three seconds is left behind.
+
+Give a chat a goal and Kopernikus keeps working until it is met: type `/goal` and a
+command that should pass, such as `/goal pytest -q`. Whenever the model thinks it is
+done, Kopernikus runs the command; while it fails, the model sees the output and goes
+on, up to five checks per turn. The goal shows below the message box; click it, or type
+`/goal off`, to clear it.
 
 On a Mac, the microphone button in the chat box takes dictation. Speak, and the words
 appear where the cursor is; click again or press Enter to finish, `Esc` to throw them
@@ -110,6 +116,13 @@ can also drag a file in). The model looks at images and reads text, code, CSV, P
 Word, Excel, PowerPoint and notebook files, up to 50 MB each. Files from the project
 (dragged from the explorer, from VS Code or into the terminal) are mentioned by their
 path instead of copied.
+
+Kopernikus follows the project's notes for coding agents: `AGENTS.md` and
+`KOPERNIKUS.md` (or `CLAUDE.md`, when there are neither) in the project folder and at
+the top of the repository. It also tells the model how the project's tests probably
+run, and the model reads PDF, Word, Excel and PowerPoint files in the project as well
+as code. When an edit does not match the file, the model is shown the most similar
+lines, so the next try usually fits.
 
 ### Approvals and the sandbox
 
@@ -213,9 +226,10 @@ is doing in his own words: *Stargazing…* while the model thinks, *Inking the s
 chart…* while it writes, *Conjuring…* while a tool runs. Point at the words to see the
 plain status. Now and then he dances, and on a long task his dragon may fly by. On some
 days he dresses up, and a few more surprises are hidden in the app and the terminal:
-try being polite, or keep an eye on the sky on the right nights. The terminal has the
-words too. *Settings → Appearance → Playful Kopernikus* turns all of this off, and
-when your computer is set to reduce motion, he keeps still.
+try being polite, keep an eye on the sky on the right nights, or look up at the Moon.
+A logbook keeps track of what you have found. The terminal has the words too.
+*Settings → Appearance → Playful Kopernikus* turns all of this off, and when your
+computer is set to reduce motion, he keeps still.
 
 ## Models
 
@@ -306,7 +320,14 @@ chats are also kept on disk (the speed cache, 4 GB by default): after a restart,
 once the model has been unloaded, a chat of 9,000 tokens continues after 0.1 s instead
 of being read again for 5 to 9 s. If the model starts repeating itself or makes the same
 tool call over and over, Kopernikus stops the turn and says so.
-[bench/RESULTS.md](bench/RESULTS.md) compares this with Ollama.
+
+Much of what a coding model writes is text it has seen before: the lines it edits,
+names, paths. Kopernikus guesses the next words from the chat and has the model check
+up to 15 of them in one step, which takes about as long as writing two words (prompt
+lookup decoding). Every guess is checked, so the quality stays the same. On Qwen3.5 9B,
+edits came out 1.4 to 2.7 times faster (renaming code is the fastest), and
+explanations, where little is copied, as fast as before. *Settings → Model → Fast
+copying* turns it off.
 
 Turn on *Memory meter* in the settings to see how much memory the computer and
 Kopernikus use, below the message box, in VS Code's status bar and in the terminal.

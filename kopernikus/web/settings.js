@@ -169,6 +169,8 @@
         toggle(c.auto_compact, (v) => save({ auto_compact: v }), "Tidy context automatically")),
       row("Reasoning effort", "How much the model thinks before it acts, for new chats. You can change it per chat in the model menu.",
         seg(H.EFFORTS.map((x) => [x.key, x.label]), c.effort || "off", (v) => save({ effort: v }))),
+      row("Fast copying", "When the model writes text it has seen before, such as code it edits, Kopernikus checks several guessed words in one step. Edits come out up to three times faster, with the same quality.",
+        toggle(c.lookup_decoding !== false, (v) => save({ lookup_decoding: v }), "Fast copying")),
       row("Free memory after", "Unload the model when Kopernikus has not been used for this long.",
         h("select", { class: "input", onchange: (ev) => save({ idle_unload_minutes: parseInt(ev.target.value, 10) }) },
           IDLE.map(([v, label]) => h("option", { value: v, selected: v === c.idle_unload_minutes }, label))))));

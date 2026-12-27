@@ -423,7 +423,8 @@ class WizardTest(unittest.TestCase):
         self.assertEqual(set(mascot.ART_PALETTE), set(mascot.ART_PALETTE_LIGHT))
 
     def test_the_other_sprites(self):
-        for name, frames in (("ufo", mascot.UFO), ("bat", mascot.BAT), ("heart", [mascot.HEART])):
+        for name, frames in (("ufo", mascot.UFO), ("bat", mascot.BAT), ("heart", [mascot.HEART]), ("owl", mascot.OWL),
+                             ("cat", mascot.CAT), ("comet", [mascot.COMET])):
             for f in frames:
                 self.assertEqual(len({len(r) for r in f}), 1, name)
                 self.assertTrue(all(set(r) <= self.PAL for r in f), name)
@@ -442,6 +443,9 @@ class WizardTest(unittest.TestCase):
             self.assertTrue(out and out.strip(), cmd)
         self.assertIsNone(Renderer(Look(width=80, color="standard")).fun("dragon"))
         self.assertIsNone(r.fun("nothing"))
+        words = Renderer(Look(width=80, color="standard"))     # no pixels: the Moon in words, the logbook
+        self.assertIn("% lit", words.fun("moon"))
+        self.assertIn("1 of", words.fun("eggs"))
 
     def test_at_rest_he_is_the_picture_everyone_knows(self):
         f = mascot.wizard_frame("rest")
@@ -457,20 +461,21 @@ class WizardTest(unittest.TestCase):
         self.assertEqual(mascot.wizard_frame("rest", flip=True), [r[::-1] for r in f])
 
     def test_words_change_every_few_seconds(self):
-        t0 = 5000.0
-        first = mascot.fun_verb("think", t0, t0 + 0.5)
-        self.assertEqual(first, mascot.fun_verb("think", t0, t0 + mascot.VERB_SECONDS - 0.1))
-        self.assertNotEqual(first, mascot.fun_verb("think", t0, t0 + mascot.VERB_SECONDS + 0.1))
+        import datetime as dt
+        t0, may = 5000.0, dt.date(2027, 5, 5)      # not 1 April, when the words turn geocentric
+        first = mascot.fun_verb("think", t0, t0 + 0.5, today=may)
+        self.assertEqual(first, mascot.fun_verb("think", t0, t0 + mascot.VERB_SECONDS - 0.1, today=may))
+        self.assertNotEqual(first, mascot.fun_verb("think", t0, t0 + mascot.VERB_SECONDS + 0.1, today=may))
         self.assertIn(first, mascot.VERBS["think"])
-        self.assertIn(mascot.fun_verb("write", t0, t0), mascot.VERBS["write"])
-        late = mascot.fun_verb("work", t0, t0 + 2 * mascot.VERB_SECONDS + 1, night=True)
+        self.assertIn(mascot.fun_verb("write", t0, t0, today=may), mascot.VERBS["write"])
+        late = mascot.fun_verb("work", t0, t0 + 2 * mascot.VERB_SECONDS + 1, night=True, today=may)
         self.assertIn(late, mascot.VERBS["night"])
-        self.assertIn(mascot.fun_verb("nonsense", t0, t0), mascot.VERBS["work"])
+        self.assertIn(mascot.fun_verb("nonsense", t0, t0, today=may), mascot.VERBS["work"])
 
     def test_special_days_and_their_hats(self):
         import datetime as dt
         days = {dt.date(2026, 12, 23): "xmas", dt.date(2026, 12, 27): None, dt.date(2026, 12, 31): "newyear",
-                dt.date(2027, 1, 1): "newyear", dt.date(2027, 2, 19): "birthday", dt.date(2027, 7, 4): None,
+                dt.date(2027, 1, 1): "newyear", dt.date(2027, 2, 19): "birthday", dt.date(2027, 7, 5): None,
                 dt.date(2027, 3, 14): "piday", dt.date(2027, 10, 31): "halloween", dt.date(2027, 8, 12): "perseids",
                 dt.date(2027, 8, 2): "eclipse", dt.date(2027, 8, 14): None}
         for d, want in days.items():
@@ -491,7 +496,9 @@ class WizardTest(unittest.TestCase):
         self.assertIn("255;140;26", spooky)                   # the pumpkin hat
         self.assertIn("Happy Halloween", spooky)
         for day in mascot.FUN_LINES:
-            self.assertTrue(day in mascot.HATS or day in ("newyear", "piday", "perseids", "eclipse"), day)
+            self.assertTrue(day in mascot.HATS or day in ("newyear", "piday", "perseids", "eclipse", "aprilfools", "friday13",
+                                                          "equinox_march", "solstice_june", "equinox_september",
+                                                          "fullmoon", "newmoon", "owl"), day)
 
     def test_the_setting(self):
         from kopernikus import config
@@ -593,6 +600,30 @@ class AppTest(unittest.TestCase):
         app.call.assert_called_once_with("PATCH", "/api/sessions/s1", {"title": "Fix the login test"})
         self.assertEqual(app.chat.session["title"], "Fix the login test")
         app.note.assert_called_with("Renamed the chat to “Fix the login test”.", "info")
+
+    def test_goal(self):
+        import asyncio
+        app = self.make()
+        app.note = mock.Mock()
+        app.call = mock.AsyncMock(return_value={})
+        asyncio.run(app.c_goal(""))
+        app.note.assert_called_with("No goal yet. Type /goal and a command that should pass, e.g. /goal pytest -q", "info")
+        asyncio.run(app.c_goal("off"))
+        app.note.assert_called_with("There is no goal to clear.", "info")
+        app.call.assert_not_called()
+        app.ensure_session = mock.AsyncMock(side_effect=lambda: setattr(app, "sid", "s1"))
+        asyncio.run(app.c_goal("pytest -q"))
+        app.ensure_session.assert_awaited_once()
+        app.call.assert_called_once_with("PATCH", "/api/sessions/s1", {"settings": {"goal": "pytest -q"}})
+        app.chat.session = {"settings": {"goal": "pytest -q"}}
+        asyncio.run(app.c_goal(""))
+        app.note.assert_called_with("Goal: pytest -q · /goal off clears it.", "info")
+        asyncio.run(app.c_goal("off"))
+        app.call.assert_called_with("PATCH", "/api/sessions/s1", {"settings": {"goal": ""}})
+        app.buffer.text = "/go"
+        self.assertEqual([c for c, _ in app._menu_items()], ["/goal"])
+        app.buffer.text = "/goal "
+        self.assertEqual([c for c, _ in app._menu_items()], ["/goal off"])
 
     def test_exit_or_quit_alone_ends_kop(self):
         app = self.make()
