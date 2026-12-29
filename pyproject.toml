@@ -17,5 +17,5 @@ kop = "kopernikus.cli:main"
 packages = ["kopernikus", "kopernikus.web"]
 
 [tool.setuptools.package-data]
-"kopernikus" = ["*.swift"]
+"kopernikus" = ["*.swift", "qwen4-gguf.json"]
 "kopernikus.web" = ["*.html", "*.js", "*.css", "*.svg"]

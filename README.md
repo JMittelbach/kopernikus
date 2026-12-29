@@ -233,6 +233,10 @@ computer is set to reduce motion, he keeps still.
 
 ## Models
 
+**Optional GGUF model** · [Kopernikus Qwen4 35B-A3B Mixed-Q3](docs/qwen4-gguf.md)
+runs on demand with its coding and web adapters via `kop qwen4-gguf`.
+The regular chat and `kop pull qwen4` keep using MLX.
+
 ![Pixel art: model cards for Qwen3.5 9B (in use, the default), Qwen4 35B-A3B (new, downloading at 60 percent), Devstral Small 2 24B by Mistral AI, Gemma 4 26B-A4B by Google, DeepSeek R1 8B and gpt-oss 20B by OpenAI, each with its download size and the memory it needs; next to them a terminal runs kop pull qwen4 with a pixel progress bar](docs/assets/models.svg)
 
 Open the model menu in the composer and choose **Get more models**. Kopernikus looks at

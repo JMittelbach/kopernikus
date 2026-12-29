@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import __version__, config
 
-SUBCOMMANDS = ("open", "web", "serve", "status", "models", "pull", "update", "exec")
+SUBCOMMANDS = ("qwen4-gguf", "open", "web", "serve", "status", "models", "pull", "update", "exec")
 # Subcommands without arguments: "kop open the settings file" is a prompt, not `open`.
 NO_ARGS = ("open", "web", "status", "models", "update")
 
@@ -381,6 +381,12 @@ def _parser():
                'kop "fix the failing test" starts the chat with that message.')
     ap.add_argument("--version", action="version", version=f"kopernikus {__version__}")
     sub = ap.add_subparsers(dest="cmd", metavar="command")
+    p = sub.add_parser("qwen4-gguf", help="verify or run the optional Kopernikus Qwen4 Mixed-Q3 bundle")
+    p.add_argument("--model-dir", type=Path, default=config.HOME / "models" / "qwen4-mixed-q3")
+    p.add_argument("--server", default="llama-server", help="path to a compatible llama-server")
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--verify", action="store_true", help="check the four files without loading the model")
+    group.add_argument("--ask", metavar="PROMPT", help="run one local text request and exit")
     p = sub.add_parser("exec", help="run one request without the chat UI (also: kop -p)")
     p.add_argument("prompt", nargs="*", help="what to do; text piped on stdin is appended")
     p.add_argument("--mode", choices=("read", "auto", "full"),
@@ -422,6 +428,9 @@ def main(argv=None):
     if kind == "chat":
         return chat(rest)
     a = _parser().parse_args(rest)
+    if a.cmd == "qwen4-gguf":
+        from .qwen4_gguf import run
+        return run(a)
     cfg = config.load()
     handler = {"serve": cmd_serve, "open": cmd_open, "web": cmd_open, "status": cmd_status,
                "models": cmd_models, "pull": cmd_pull, "update": cmd_update,

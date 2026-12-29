@@ -6,3 +6,5 @@ build/
 dist/
 bench/results/*.raw
 .DS_Store
+*.gguf
+*.k4z
