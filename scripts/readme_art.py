@@ -429,9 +429,8 @@ def keyframes(name, stops, total):
 
 
 def make_working():
-    """Kopernikus at work, animated with CSS: he waves his wand and says what he is doing in
-    his own words, dances once, and his dragon flies by. Still with reduced motion."""
-    W, H = 1000, 260
+    """Text-free README banner using the app's animated sprites."""
+    W, H = 1000, 176
     colors = {**MASCOT.PALETTE, **MASCOT.ART_PALETTE}
     seq = WORK * 3 + DANCE * 2 + WORK * 3 + WAVE + [_f("rest")] * 2
     total = round(len(seq) * TICK, 3)                      # 21 s, then it starts again
@@ -448,30 +447,30 @@ def make_working():
                                  for i, n in enumerate(idx) if i == 0 or idx[i - 1] != n], total))
     anim.append(f".wz{{animation:wz {total}s step-end infinite}}")
 
-    # his words, from the app's lists, and the seconds as in the live line
-    said = [("Heliocentrizing", 4), ("Stargazing", 4), ("Doing the moonwalk", 3), ("Conjuring", 5),
-            ("Inking the star chart", 5)]
-    assert all(any(w in v for v in MASCOT.VERBS.values()) for w, _ in said)
-    assert sum(n for _, n in said) == total
-    lh, lines = 48, []
-    for word, n in said:
-        for _ in range(n):
-            s = len(lines)
-            lines.append(f'<text x="0" y="{s * lh + 34}" class="word">{word}… <tspan class="sec">{s}s</tspan></text>')
-    anim.append(keyframes("say", [(s, f"transform:translateY({-s * lh}px)") for s in range(len(lines))], total))
-    anim.append(f".say{{animation:say {total}s step-end infinite}}")
+    # The two flight paths occupy different heights. Start both visitors in frame.
+    ufo = (f'<g class="ufo" transform="translate(672 28)">'
+           f'{pathmap(MASCOT.UFO[0], 0, 0, 5, colors)}'
+           f'<g class="lights" opacity="0">{pathmap(MASCOT.UFO[1], 0, 0, 5, colors)}</g></g>')
+    anim.append(".lights{animation:lights .7s step-end infinite}"
+                "@keyframes lights{0%,100%{opacity:0}50%{opacity:1}}"
+                ".ufo{animation:drift 13s linear -3.2s infinite}"
+                "@keyframes drift{0%{transform:translate(1010px,24px)}"
+                "26%{transform:translate(672px,28px)}47%{transform:translate(526px,12px)}"
+                "58%{transform:translate(484px,20px)}75%{transform:translate(302px,36px)}"
+                "100%{transform:translate(-90px,8px)}}")
 
     # the dragon: flaps up, mid, down, mid, crosses the sky behind him and breathes fire once
     dpx = 4
-    t0, dur, x0, x1, y0, bob = 1.0, 5.6, -120, W + 10, 96, 10
+    t0, dur, x0, x1, y0, bob = 0.4, 8.0, -120, W + 10, 80, 10
     fly = [(0, f"transform:translate({x0}px,{y0}px)")]
     for k in range(25):
         u = k / 24
         fly.append((t0 + u * dur, f"transform:translate({x0 + u * (x1 - x0):.1f}px,{y0 - bob * math.sin(u * 4 * math.pi):.1f}px)"))
-    anim.append(keyframes("fly", fly, total))
+    flight = 9.0
+    anim.append(keyframes("fly", fly, flight))
     hot = t0 + 0.46 * dur
-    anim.append(keyframes("fire", [(0, "opacity:0"), (hot, "opacity:1"), (hot + 0.7, "opacity:0")], total))
-    anim.append(f".fly{{animation:fly {total}s linear infinite}}.fire{{animation:fire {total}s step-end infinite}}")
+    anim.append(keyframes("fire", [(0, "opacity:0"), (hot, "opacity:1"), (hot + 0.7, "opacity:0")], flight))
+    anim.append(f".fly{{animation:fly {flight}s linear -3.5s infinite}}.fire{{animation:fire {flight}s step-end -3.5s infinite}}")
     anim.append(".d0{animation:d0 .46s step-end infinite}.d1{animation:d1 .46s step-end infinite}"
                 ".d2{animation:d2 .46s step-end infinite}.f2{animation:f2 .2s step-end infinite}"
                 "@keyframes d0{0%{opacity:1}25%{opacity:0}100%{opacity:0}}"
@@ -484,7 +483,7 @@ def make_working():
         return "".join(f'<rect x="{x * dpx}" y="{y * dpx}" width="{dpx}" height="{dpx}" fill="{colors[turn.get(c, c)]}"/>'
                        for x, y, c in MASCOT.FIRE)
 
-    dragon = (f'<g class="fly" transform="translate(690 100)">'
+    dragon = (f'<g class="fly" transform="translate(318 80)">'
               f'<g class="d0" opacity="0">{pathmap(MASCOT.DRAGON["up"], 0, 0, dpx, colors)}</g>'
               f'<g class="d1">{pathmap(MASCOT.DRAGON["mid"], 0, 0, dpx, colors)}</g>'
               f'<g class="d2" opacity="0">{pathmap(MASCOT.DRAGON["down"], 0, 0, dpx, colors)}</g>'
@@ -492,11 +491,14 @@ def make_working():
 
     # the sky: twinkling stars, a shooting star at 14 s and the planet from the app icon
     gold = "#ffd166"
-    stars = [(790, 30, 1, gold, 2.6), (852, 62, 0, TEXT, 3.4), (930, 24, 0, V_LIGHT, 2.2), (968, 96, 1, TEXT, 3.0),
-             (706, 104, 0, TEXT, 2.8), (612, 128, 1, V_LIGHT, 3.6), (522, 106, 0, gold, 2.4), (432, 140, 0, TEXT, 3.2),
-             (332, 114, 1, TEXT, 2.9), (252, 136, 0, V_LIGHT, 3.8), (686, 226, 0, TEXT, 2.5), (772, 182, 1, gold, 3.3),
-             (826, 238, 0, V_LIGHT, 2.7), (566, 236, 0, TEXT, 3.5), (306, 238, 0, gold, 2.3), (214, 100, 0, TEXT, 3.1),
-             (126, 104, 0, V_LIGHT, 2.6), (432, 238, 1, V_LIGHT, 3.9)]
+    stars = [(28, 38, 0, TEXT, 3.1), (112, 22, 1, gold, 2.6), (176, 90, 0, TEXT, 2.5),
+             (240, 56, 1, V_LIGHT, 3.4), (326, 16, 0, TEXT, 2.6), (392, 64, 0, gold, 2.2),
+             (472, 28, 1, TEXT, 3.0), (576, 70, 0, TEXT, 2.8), (628, 22, 0, V_LIGHT, 2.4),
+             (790, 42, 1, gold, 2.7), (866, 24, 0, TEXT, 2.8), (952, 36, 0, V_LIGHT, 2.2),
+             (968, 112, 1, TEXT, 3.0), (852, 136, 0, TEXT, 2.8), (748, 102, 0, V_LIGHT, 3.6),
+             (784, 152, 0, TEXT, 2.3), (660, 132, 1, TEXT, 3.2), (570, 146, 0, V_LIGHT, 3.8),
+             (506, 108, 1, gold, 2.5), (462, 158, 0, TEXT, 3.3), (288, 146, 0, gold, 2.7),
+             (198, 124, 0, V_LIGHT, 3.5), (38, 146, 0, TEXT, 3.3)]
     sky = []
     for n, (x, y, plus, color, period) in enumerate(stars):
         cells = [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)] if plus else [(0, 0)]
@@ -515,26 +517,12 @@ def make_working():
     sky.append(f'<g class="shoot" opacity="0" transform="translate({sx} {sy})">'
                f'<rect x="-1" y="-1" width="4" height="4" fill="{TEXT}"/>{tail}</g>')
 
-    style = (".heading{font-size:24px;font-weight:700}.body{font-size:16px;fill:#b9c1cf}"
-             ".word{font-size:30px;font-weight:700;fill:#cdb0ff}.sec{font-size:22px;font-weight:400;fill:#8a91a0}"
-             + "".join(anim)
-             + "@media (prefers-reduced-motion:reduce){*{animation:none!important}.sec{display:none}}")
-    p = [f'<defs><clipPath id="wz-win"><rect width="{fw}" height="{fh}"/></clipPath>'
-         f'<clipPath id="say-win"><rect x="-4" width="760" height="{lh}"/></clipPath></defs>',
+    style = "".join(anim) + "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
+    p = [f'<defs><clipPath id="wz-win"><rect width="{fw}" height="{fh}"/></clipPath></defs>',
          f'<path fill="{BG}" d="{stepped(0, 0, W, H, 6)}"/>',
-         '<text x="28" y="44" class="heading">Kopernikus at work</text>',
-         '<text x="28" y="74" class="body">He waves his wand and says what he is doing in his own words. '
-         'Now and then his dragon flies by.</text>',
-         '<g shape-rendering="crispEdges">', *sky, planet(876, 132, 6), dragon,
-         f'<g transform="translate(36 128)" clip-path="url(#wz-win)"><g class="wz">{strip}</g></g>', '</g>',
-         f'<g transform="translate(204 166)" clip-path="url(#say-win)"><g class="say">{"".join(lines)}</g></g>']
-    return svg(W, H, "Kopernikus at work",
-               "Animated pixel art: the Kopernikus astronomer waves his wand and sparkles fly from its tip, while "
-               "the status line beside him says what he is doing in his own words, Heliocentrizing, Stargazing, "
-               "Doing the moonwalk, Conjuring and Inking the star chart, with the seconds counting up. Once he does "
-               "a little dance. A small green pixel dragon flaps across the starry sky behind him and breathes a "
-               "puff of fire, a shooting star falls near a ringed violet planet, and the stars twinkle.",
-               style, "\n".join(p))
+         '<g shape-rendering="crispEdges">', *sky, planet(852, 38, 6), dragon, ufo,
+         f'<g transform="translate(28 48)" clip-path="url(#wz-win)"><g class="wz">{strip}</g></g>', '</g>']
+    return svg(W, H, "Kopernikus", "Pixel astronomer, dragon, UFO and ringed planet.", style, "\n".join(p))
 
 
 def main():
