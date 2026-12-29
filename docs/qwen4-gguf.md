@@ -6,8 +6,14 @@ It has no access to tools, working files or chat history. Review generated code 
 
 ## Model files
 
-**Availability** — The release manifest is public. The Hugging Face upload is pending.
-If you already have the four files, follow the steps below.
+Download [the public v1 bundle](https://huggingface.co/JannesMitt/Kopernikus-Qwen4-35B-A3B-Mixed-Q3-GGUF/tree/ca8eb07e265a95c243b8753f8c44f7b14b20b790)
+with the Hugging Face CLI. Skip this step if the four files are already installed.
+
+```sh
+hf download JannesMitt/Kopernikus-Qwen4-35B-A3B-Mixed-Q3-GGUF \
+  --revision ca8eb07e265a95c243b8753f8c44f7b14b20b790 \
+  --local-dir "${KOPERNIKUS_HOME:-$HOME/.kopernikus}/models/qwen4-mixed-q3"
+```
 
 Use the names and SHA-256 digests in the [pinned manifest](../kopernikus/qwen4-gguf.json).
 Keep both GGUF shards, `code.gguf` and `web.gguf` together in
