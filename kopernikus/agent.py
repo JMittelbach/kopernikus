@@ -1226,7 +1226,7 @@ class Hub:
         thinking = thinking and can
         run.fresh = False
         prio = 1 if s.kind == "agent" else 0
-        limit = self.cfg["max_context"]
+        limit = models.context_limit(self.cfg)
         auto = self.cfg.get("auto_compact", True)
         compact_at = int(limit * self.cfg.get("compact_at", 0.8)) if auto else None
         compacted = False
@@ -1447,7 +1447,7 @@ class Hub:
                          manual: bool = False) -> dict | None:
         """Work out a smaller version of `messages`; see compaction.py for the strategy.
         Returns None when nothing would be gained."""
-        limit = self.cfg["max_context"]
+        limit = models.context_limit(self.cfg)
         before = self.engine.count_tokens(messages, TOOLS, False, priority=prio)
         target = int(limit * COMPACT_TARGET)
         keep = int(limit * KEEP_RECENT)
@@ -1589,7 +1589,7 @@ class Hub:
         before it is done, the work is dropped and nothing changes."""
         if not self.cfg.get("auto_compact", True) or not hasattr(self.engine, "prewarm"):
             return
-        if (s.context_tokens or 0) < self.cfg["max_context"] * IDLE_COMPACT_AT:
+        if (s.context_tokens or 0) < models.context_limit(self.cfg) * IDLE_COMPACT_AT:
             return
         with self._lock:
             if s.id in self._tidying or s.id in self._runs:

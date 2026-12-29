@@ -956,6 +956,8 @@ input[type="checkbox"] { accent-color: var(--accent-strong); width: 15px; height
 .pi-sub { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.4; margin-top: 1px; }
 .pop-item .check { color: var(--accent); }
 .pop-sep { height: 1px; background: var(--border); margin: 4px; }
+.model-menu .pi-name { white-space: normal; }
+.model-menu .pop-item:has(.check) { background: var(--accent-soft); }
 .popover.compact .pop-item { padding: 5px 8px; gap: 8px; font-size: 12.5px; }
 .popover.compact .pi-sub { font-size: 11px; margin-top: 0; }
 .popover.compact .pop-label { padding: 6px 8px 3px; font-size: 10.5px; }

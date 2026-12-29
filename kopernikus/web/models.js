@@ -58,6 +58,14 @@
       if (changed) loadData(true);
       else if (dialog) dialog.render();
     }
+    const menu = $('#layer .model-menu');
+    if (menu) {
+      for (const row of menu.querySelectorAll("[data-model]")) {
+        const d = H.downloadOf(row.dataset.model);
+        if (d) row.querySelector(".pi-sub").textContent = H.downloadLine(d);
+        else if (prev[row.dataset.model]?.state === "downloading") H.closeLayer();
+      }
+    }
     const active = H.activeDownloads().length > 0 || (S.engine && S.engine.state === "downloading");
     if (active && !fast) fast = setInterval(H.pollStatus, 1000);
     if (!active && fast) { clearInterval(fast); fast = null; }
@@ -85,6 +93,7 @@
       const r = await api("POST", "/api/models/download", { model: id, use: !!use });
       S.downloads = Object.assign({}, S.downloads, { [r.download.repo]: r.download });
       H.onDownloads(S.downloads);
+      if (use) toast("Downloading " + H.modelLabel(id) + " · switches automatically when ready");
       if (dialog) dialog.render();
       H.renderModelChip && H.renderModelChip();
     } catch (e) { toast(e.message, "error"); }
@@ -163,7 +172,7 @@
   /** "Alibaba · 35B, 3B active · 4-bit · 20 GB" */
   function meta(m) {
     const params = m.params_b ? (m.moe && m.active_b < m.params_b ? `${m.params_b}B, ${m.active_b}B active` : `${m.params_b}B`) : null;
-    return [m.maker, params, m.bits ? `${m.bits}-bit` : null, m.size_gb ? `${(+m.size_gb).toFixed(1)} GB` : null].filter(Boolean).join(" · ");
+    return [m.maker, params, m.format || (m.bits ? `${m.bits}-bit` : null), m.size_gb ? `${(+m.size_gb).toFixed(1)} GB` : null].filter(Boolean).join(" · ");
   }
 
   function row(m, current, section) {
@@ -297,7 +306,7 @@
       onclose: () => { dialog = null; } });
     m.el.classList.add("models-modal");
     const foot = m.el.querySelector(".modal-foot");
-    if (foot) foot.prepend(h("span", { class: "left models-where" }, "Stored in ", h("code", {}, data.cache)));
+    if (foot) foot.prepend(h("span", { class: "left models-where" }, "MLX cache ", h("code", {}, data.cache)));
     dialog = { el: m.el, close: m.close, render };
     render();
     loadData(true);

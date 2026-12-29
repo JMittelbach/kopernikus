@@ -1,10 +1,23 @@
 # Kopernikus Qwen4 35B-A3B Mixed-Q3 v1
 
-This optional text profile runs one coding request locally, prints the answer and stops its server.
-It leaves the MLX model, the web UI and the interactive agent unchanged.
-It has no access to tools, working files or chat history. Review generated code before running it.
+## Use the model menu
 
-## Model files
+Select **Qwen4 Uncensored · Mittelbach** in the message bar. The first selection
+downloads the two shards and both adapters, checks SHA-256 and starts the model.
+Open **Get more models** to cancel, resume, download without switching or remove it.
+A local copy in the default folder is detected automatically.
+
+On Apple silicon with macOS 15 or later, Kopernikus installs the pinned
+`llama-server` from Homebrew's Ollama 0.40.26 package into the Kopernikus bin
+directory. It verifies both the archive and the executable. Other platforms
+need a compatible `llama-server` on PATH. The agent streams text and supports
+tool calls with the same approval settings as the rest of Kopernikus. It uses
+up to 8,192 tokens of context, with reasoning and image input disabled.
+Switching models, unloading or reaching the idle timeout frees the server.
+
+In the terminal use `kop pull qwen4-mittelbach --use` or `/model qwen4-mittelbach`.
+
+## Manual download
 
 Download [the public v1 bundle](https://huggingface.co/JannesMitt/Kopernikus-Qwen4-35B-A3B-Mixed-Q3-GGUF/tree/ca8eb07e265a95c243b8753f8c44f7b14b20b790)
 with the Hugging Face CLI. Skip this step if the four files are already installed.
@@ -22,7 +35,10 @@ With a custom `KOPERNIKUS_HOME`, use its `models/qwen4-mixed-q3/` directory.
 Pass `--model-dir /path/to/bundle` to use another location.
 The regular `kop pull qwen4` command fetches a different MLX model.
 
-## Run on Apple silicon
+## Standalone text request
+
+The separate `kop qwen4-gguf` command runs a single request without agent tools
+or chat history and stops the server on exit.
 
 Use a trusted `llama-server` build with Qwen4 tokenizer support, Metal, lazy loading,
 draft MTP and per-request LoRA scales. The test used the server from Ollama 0.40.26

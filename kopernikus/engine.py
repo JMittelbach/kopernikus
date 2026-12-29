@@ -37,7 +37,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-from . import dialects, lookup
+from . import dialects, lookup, qwen4_bundle
 from .kvstore import MIN_TOKENS, KVStore, base_name
 
 log = logging.getLogger("kopernikus.engine")
@@ -194,7 +194,7 @@ class Engine:
 
     def status(self) -> dict:
         mem = None
-        if self.state == "ready":
+        if self.state == "ready" and self.backend != "gguf":
             import mlx.core as mx
             mem = round(mx.get_active_memory() / 2 ** 30, 1)
         model = self.model_id or self.cfg["model"]
@@ -204,6 +204,8 @@ class Engine:
                "cached_sessions": len(self._caches), "shared_prefix": bool(self._base),
                **self.abilities(model),
                "local": self.state == "ready" or self.is_local(model)}
+        if model == qwen4_bundle.REPO:
+            out["context_limit"] = models.context_limit(self.cfg)
         if self.state == "downloading" and self.downloads is not None:
             out["download"] = self.downloads.get(model)
         return out
@@ -308,6 +310,8 @@ class Engine:
         """Token counts of plain strings (for planning compaction)."""
         def run():
             self._ensure_model()
+            if self.backend == "gguf":
+                return [len(self.model.tokens(t or "")) for t in texts]
             return [len(self.tok.encode(t or "", add_special_tokens=False)) for t in texts]
         return self._call(run, priority=priority)
 
@@ -389,6 +393,15 @@ class Engine:
             path = self._fetch(model_id, should_stop)
             self.state = "loading"
             t0 = time.time()
+            if model_id == qwen4_bundle.REPO:
+                from .qwen4_gguf import Chat
+                self.model = Chat(path)
+                self.model_path, self.backend = path, "gguf"
+                self.can_think = self.has_vision = self.opened = self._opens = False
+                self.dialect = dialects.QWEN
+                self._local[model_id] = (time.time(), True)
+                self.state = "ready"
+                return
             self.backend = _backend(path)
             if self.backend == "vlm":
                 self.model, self.tok, self._vision = _load_vlm(path)
@@ -438,6 +451,8 @@ class Engine:
         if path is not None:
             return path
         if self.downloads is None:      # no download manager (tests, scripts)
+            if model_id == qwen4_bundle.REPO:
+                return Path(models.download(model_id, lambda msg: None))
             from huggingface_hub import snapshot_download
             return Path(snapshot_download(model_id, allow_patterns=models.PATTERNS))
         self.state = "downloading"
@@ -459,6 +474,11 @@ class Engine:
 
     def _unload(self):
         if self.model is None and self.state != "error":
+            return
+        if self.backend == "gguf":
+            self.model.close()
+            self.model = self.model_id = self.model_path = self.backend = None
+            self.state = "idle"
             return
         import mlx.core as mx
         try:
@@ -488,6 +508,8 @@ class Engine:
 
     def _render(self, messages, tools, thinking, generation=True, effort=None) -> list:
         self._ensure_model()
+        if self.backend == "gguf":
+            return self.model.render(messages, tools)
         d = self.dialect
         msgs, tools = d.to_template(messages, tools)
         kw = {"tools": tools or None, "add_generation_prompt": generation, "tokenize": False,
@@ -733,12 +755,12 @@ class Engine:
         if self.state != "ready" and not self.is_local(self.cfg["model"]):
             return                      # never download just because someone may type
         self._ensure_model()
-        if messages:
+        if messages and self.backend != "gguf":
             tokens = self._render(messages, tools, False, effort=effort)
             self._ensure_base(tokens, self._others_waiting, lambda done, total: None)
 
     def _prewarm(self, key, messages, tools, thinking, effort=None):
-        if self.state != "ready" or self._others_waiting():
+        if self.state != "ready" or self.backend == "gguf" or self._others_waiting():
             return False
         tokens = self._render(messages, tools, thinking, generation=False, effort=effort)
         if len(tokens) < 2:
@@ -788,6 +810,8 @@ class Engine:
     def _generate(self, session_id, messages, tools, opts, on_text, should_stop):
         on_progress = opts.get("on_progress") or (lambda done, total: None)
         self._ensure_model(download=True, should_stop=should_stop)
+        if self.backend == "gguf":
+            return self.model.generate(messages, tools, opts, on_text, should_stop, self.cfg)
         thinking = bool(opts.get("thinking")) and self._ready_can_think()
         tokens = self._render(messages, tools, thinking, effort=opts.get("effort"))
         self.opened = self._opens       # read by the caller's splitter as the text streams

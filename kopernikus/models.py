@@ -23,7 +23,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import hardware
+from . import hardware, qwen4_bundle
 
 PATTERNS = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model", "*.tiktoken"]
 REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[\w.-]+$")
@@ -79,9 +79,13 @@ CATALOG = [
     _model("mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit", "Qwen3 Coder 30B-A3B", "qwen", 17.2, 30, 3,
            text="Trained for code. Answers without thinking."),
     _model("mlx-community/Qwen4-35B-A3B-3bit", "Qwen4 35B-A3B", "qwen", 25.2, 35, 3, bits=3, thinking=True,
-           vision=True, needs=("vlm",), text="The newest Qwen, in 3 bit to fit 48 GB.", new=True),
+           vision=True, needs=("vlm",), variant="standard", text="The newest Qwen, in 3 bit to fit 48 GB.", new=True),
     _model("mlx-community/Qwen4-35B-A3B-4bit", "Qwen4 35B-A3B", "qwen", 32.2, 35, 3, thinking=True,
-           vision=True, needs=("vlm",), text="The newest Qwen in 4 bit, for 64 GB and more.", new=True),
+           vision=True, needs=("vlm",), variant="standard", text="The newest Qwen in 4 bit, for 64 GB and more.", new=True),
+    _model(qwen4_bundle.REPO, "Qwen4 Uncensored · Mittelbach Coding", "qwen", 28.7, 35, 3,
+           bits=3, uncensored=True, new=True, variant="mittelbach", format="GGUF Mixed-Q3",
+           text="Huihui with Mittelbach's code and web adapters. Text and tools, 8K context. "
+                "Includes automatic runtime setup on Apple silicon with macOS 15+."),
     # Uncensored Qwen: community builds with the refusals removed ("abliterated"). Each one
     # was checked against the installed MLX without downloading it (names, shapes and
     # chat format of every weight), not run with real weights yet.
@@ -95,7 +99,7 @@ CATALOG = [
            thinking=True, vision=True, uncensored=True,
            text="huihui-ai's abliterated Qwen3.6 35B-A3B: smart and quick, without refusals."),
     _model("mlx-community/Huihui-Qwen4-35B-A3B-abliterated-oQ3e-mtp", "Qwen4 35B-A3B Uncensored", "qwen", 30.9, 35, 3,
-           bits=3, thinking=True, vision=True, needs=("vlm",), uncensored=True, new=True,
+           bits=3, thinking=True, vision=True, needs=("vlm",), uncensored=True, new=True, variant="huihui",
            text="huihui-ai's abliterated Qwen4, the best-known uncensored Qwen4. Mixed 3 to 8 bit."),
     _model("mlx-community/Qwen3.5-122B-A10B-4bit", "Qwen3.5 122B-A10B", "qwen", 69.6, 122, 10, thinking=True,
            vision=True, text="Large and capable: 10B of its 122B parameters work on each word."),
@@ -306,6 +310,8 @@ def resolve(name: str, mem_gb: float | None = None) -> str:
     if REPO_RE.match(name) or (name.startswith(("/", ".", "~")) and Path(name).expanduser().is_dir()):
         return name
     words = _words(name)
+    if "mittelbach" in words and set(words) <= {"qwen4", "mittelbach", "coding", "uncensored", "gguf", "35b", "a3b"}:
+        return qwen4_bundle.REPO
 
     def family(m):
         # "mistral", "gemma", "google", "gpt-oss": every model of the family
@@ -323,7 +329,7 @@ def resolve(name: str, mem_gb: float | None = None) -> str:
 
     # an uncensored model only when the words ask for one ("uncensored", "abliterated")
     asked = any(w.startswith(UNCENSORED_WORDS) for w in words)
-    pool = [m for m in CATALOG if asked or not m.get("uncensored")]
+    pool = [m for m in CATALOG if m["id"] != qwen4_bundle.REPO and (asked or not m.get("uncensored"))]
     hits = []
     for test in (family, by_words, lambda m: by_words(m, wide=True), by_text):
         hits = [m for m in pool if words and test(m)]
@@ -426,6 +432,8 @@ def complete(path: Path) -> bool:
 
 def local_path(repo: str) -> Path | None:
     """The folder of a fully downloaded model (or a local model folder), else None."""
+    if repo == qwen4_bundle.REPO:
+        return qwen4_bundle.local()
     p = Path(repo).expanduser()
     if p.is_dir():
         return p if complete(p) else None
@@ -441,6 +449,8 @@ def local_path(repo: str) -> Path | None:
 
 def partial(repo: str) -> bool:
     """Part of the model was downloaded: a stopped download that can continue."""
+    if repo == qwen4_bundle.REPO:
+        return qwen4_bundle.partial()
     return REPO_RE.match(repo or "") is not None and _repo_dir(repo).is_dir() and local_path(repo) is None
 
 
@@ -449,6 +459,8 @@ def delete(repo: str) -> float:
     Hugging Face's own cleanup also removes large files kept in its shared blob store."""
     if not REPO_RE.match(repo or ""):
         raise ValueError("not a Hugging Face model name")
+    if repo == qwen4_bundle.REPO:
+        return qwen4_bundle.remove()
     folder = _repo_dir(repo)
     if not folder.is_dir():
         raise ValueError("This model is not downloaded")
@@ -482,13 +494,19 @@ def catalog_view(installed: set, mem_gb: float | None = None, hw: dict | None = 
     return out
 
 
+def context_limit(cfg):
+    limit = cfg["max_context"]
+    return min(limit, qwen4_bundle.CONTEXT) if cfg.get("model") == qwen4_bundle.REPO else limit
+
+
 def overview(installed: set, mem_gb: float | None = None) -> dict:
     """What /api/models adds about the catalog: this computer, the catalog for it, the
     families and the picks (where to start, and a smarter model that still runs well)."""
     hw = hardware.info()
     view = catalog_view(installed, mem_gb, hw)
     rec = recommended(mem_gb)
-    return {"hardware": hw, "catalog": view, "recommended": rec, "smarter": smarter(view, rec),
+    return {"hardware": hw, "catalog": view, "qwen4_default": resolve("qwen4", mem_gb),
+            "recommended": rec, "smarter": smarter(view, rec),
             "families": [{"id": k, "name": v[0], "maker": v[1]} for k, v in FAMILIES.items()]}
 
 
@@ -502,6 +520,12 @@ class Downloads:
         self._lock = threading.Lock()
         self.on_finish = None      # called as on_finish(job) once a download ends
         self._command = command or (lambda repo: [sys.executable, "-m", "kopernikus.models", repo])
+
+    def clear_selection(self):
+        """A newer selection wins even if a previous download finishes later."""
+        with self._lock:
+            for job in self._jobs.values():
+                job["use"] = False
 
     def start(self, repo: str, use: bool = False) -> dict:
         if not REPO_RE.match(repo or ""):
@@ -661,6 +685,8 @@ def _friendly(e: Exception, repo: str) -> str:
 def download(repo: str, emit) -> str:
     """Download a model, reporting {"total"} once and then {"done"} as bytes arrive.
     Used by the child process and by `kop pull`. Returns the model folder."""
+    if repo == qwen4_bundle.REPO:
+        return qwen4_bundle.download(emit)
     import tqdm
     from huggingface_hub import snapshot_download
     from huggingface_hub.utils import logging as hf_logging

@@ -135,7 +135,12 @@ def local_models(max_age: float = 30.0) -> list:
     """MLX models in the Hugging Face cache (the scan is cached for a few seconds)."""
     if time.time() - _models_cache["at"] < max_age:
         return _models_cache["models"]
-    _models_cache.update(at=time.time(), models=_scan_models())
+    installed = _scan_models()
+    repo = models.qwen4_bundle.REPO
+    if models.local_path(repo):
+        installed.append(dict(id=repo, size_gb=models.entry(repo)["size_gb"], bits=3,
+                              type="gguf", thinking=False, vision=False))
+    _models_cache.update(at=time.time(), models=installed)
     return _models_cache["models"]
 
 
@@ -412,6 +417,7 @@ class Handler(BaseHTTPRequestHandler):
     def h_load_model(self):
         """Switch models. One that is not downloaded yet is downloaded first, then used."""
         model = config.validate("model", self._body().get("model"))
+        self.server.downloads.clear_selection()
         if models.local_path(model) is None and models.REPO_RE.match(model):
             job = self.server.downloads.start(model, use=True)
             self._json({"ok": True, "downloading": True, "download": job})
@@ -427,6 +433,8 @@ class Handler(BaseHTTPRequestHandler):
         model = models.resolve(str(b.get("model") or ""))
         if models.local_path(model) is not None:
             raise ValueError(f"{models.label(model)} is already downloaded")
+        if b.get("use"):
+            self.server.downloads.clear_selection()
         self._json({"ok": True, "download": self.server.downloads.start(model, use=bool(b.get("use")))})
 
     def h_cancel_download(self):
@@ -836,6 +844,8 @@ class Server(ThreadingHTTPServer):
 
     def server_close(self):
         self.downloads.stop_all()
+        if getattr(self.engine, "backend", None) == "gguf":
+            self.engine.unload()
         terminal.close_all()
         super().server_close()
 

@@ -1,4 +1,4 @@
-"""Opt-in local text requests with the pinned Kopernikus GGUF and two adapters."""
+"""Local text requests with the pinned Kopernikus GGUF and two adapters."""
 import hashlib
 import json
 import secrets
@@ -68,6 +68,8 @@ def local_server(folder, binary):
                 f"http://127.0.0.1:{port}/{endpoint}",
                 data=json.dumps(data).encode() if data is not None else None,
                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+            if data and data.get("stream"):
+                return client.open(req, timeout=timeout)
             with client.open(req, timeout=timeout) as response:
                 return json.load(response)
 
@@ -96,6 +98,109 @@ def local_server(folder, binary):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+
+
+class Chat:
+    """One local server owned by the engine worker, shared by its serialized requests."""
+
+    def __init__(self, path):
+        from . import qwen4_bundle
+        verify(path)
+        self.server = local_server(path, qwen4_bundle.runtime(install=True))
+        self.api = self.server.__enter__()
+
+    def close(self):
+        self.server.__exit__(None, None, None)
+
+    def tokens(self, text, special=False):
+        return self.api("tokenize", dict(content=text, parse_special=special, add_special=False))["tokens"]
+
+    @staticmethod
+    def formatted(messages, tools):
+        from .dialects import QWEN
+        items, definitions = QWEN.to_template(messages, tools)
+        return dict(messages=items, **({"tools": definitions} if definitions else {}))
+
+    def render(self, messages, tools):
+        prompt = self.api("apply-template", self.formatted(messages, tools))["prompt"]
+        return self.tokens(prompt, special=True)
+
+    def generate(self, messages, tools, opts, on_text, should_stop, cfg):
+        from .engine import Cancelled, ContextFull, NeedsCompaction
+        from .models import context_limit
+        if should_stop():
+            raise Cancelled()
+        query = next((m.get("text") or m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+        body = request_body(query if isinstance(query, str) else "")
+        if "grammar" in body and messages[-1]["role"] == "user":
+            tokens = self.render(body["messages"], None)
+        else:
+            body.pop("grammar", None)
+            if body["lora"][1]["scale"]:
+                body["lora"] = [{"id": 0, "scale": 1.0}, {"id": 1, "scale": 0.0}]
+            body.update(self.formatted(messages, tools))
+            tokens = self.render(messages, tools)
+        n, limit = len(tokens), context_limit(cfg)
+        if opts.get("compact_at") and n > opts["compact_at"]:
+            raise NeedsCompaction(n)
+        if n >= limit - 32:
+            raise ContextFull(n, limit)
+        maximum = opts.get("max_tokens") or cfg["max_tokens_per_step"]
+        if "grammar" in body:
+            maximum = min(maximum, 12)
+        body.update(stream=True, stream_options={"include_usage": True}, max_tokens=min(limit - n - 32, maximum))
+        parts, calls, usage = [], {}, {}
+        finish = None
+        start = time.monotonic()
+        first = None
+        with self.api("v1/chat/completions", body, timeout=180) as stream:
+            for raw in stream:
+                if should_stop():
+                    raise Cancelled()
+                if not raw.startswith(b"data:"):
+                    continue
+                payload = raw[5:].strip()
+                if payload == b"[DONE]":
+                    break
+                event = json.loads(payload)
+                if event.get("error"):
+                    raise RuntimeError(str(event["error"]))
+                usage = event.get("usage") or usage
+                for choice in event.get("choices", []):
+                    delta = choice.get("delta") or {}
+                    finish = choice.get("finish_reason") or finish
+                    text = delta.get("content") or ""
+                    if text or delta.get("tool_calls"):
+                        first = first or time.monotonic()
+                    if text:
+                        parts.append(text)
+                        on_text(text)
+                    for call in delta.get("tool_calls") or []:
+                        item = calls.setdefault(call.get("index", 0), {"name": "", "arguments": ""})
+                        fn = call.get("function") or {}
+                        item["name"] += fn.get("name") or ""
+                        item["arguments"] += fn.get("arguments") or ""
+        if should_stop():
+            raise Cancelled()
+        if not finish:
+            raise RuntimeError("The local Qwen4 stream ended early.")
+        if finish != "length":
+            for item in calls.values():
+                item["arguments"] = json.loads(item["arguments"] or "{}")
+                text = "<tool_call>" + json.dumps(item) + "</tool_call>"
+                parts.append(text)
+                on_text(text)
+        result = "".join(parts)
+        count = usage.get("completion_tokens")
+        if count is None:
+            count = len(self.tokens(result))
+        first = first or start
+        elapsed = time.monotonic() - first
+        return dict(text=result, stopped=False, opened=False, finish_reason=finish, dialect="qwen",
+                    stats=dict(prompt_tokens=n, cached_tokens=0, new_tokens=n, ttft_s=first-start,
+                               prefill_s=first-start, gen_tokens=count,
+                               gen_tps=round((count-1)/elapsed, 1) if elapsed and count > 1 else 0,
+                               context_tokens=n + count, context_limit=limit))
 
 
 def run(args):

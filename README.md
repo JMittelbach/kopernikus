@@ -233,9 +233,19 @@ computer is set to reduce motion, he keeps still.
 
 ## Models
 
-**Optional GGUF model** · [Kopernikus Qwen4 35B-A3B Mixed-Q3](docs/qwen4-gguf.md)
-runs on demand with its coding and web adapters via `kop qwen4-gguf`.
-The regular chat and `kop pull qwen4` keep using MLX.
+Open the **model button** beside the message box to switch between three Qwen4 profiles.
+Pick **Download & use** once. Kopernikus downloads in the background, shows progress
+and switches when the files are ready. Choosing another model cancels the pending switch.
+
+| Qwen4 profile | Download | Best for |
+| --- | --- | --- |
+| Standard | 25.2 or 32.2 GB | General chat, reasoning and images with MLX |
+| Uncensored · Huihui | 30.9 GB | Huihui's abliterated MLX model |
+| [Uncensored · Mittelbach](docs/qwen4-gguf.md) | 28.7 GB | Coding and web completions with two adapters, GGUF, 8K context |
+
+The menu picks a standard quantization for your hardware. Both are available under
+**Get more models**. The two uncensored builds have reduced refusal behavior and
+require explicit selection. Review generated commands before approving them.
 
 ![Pixel art: model cards for Qwen3.5 9B (in use, the default), Qwen4 35B-A3B (new, downloading at 60 percent), Devstral Small 2 24B by Mistral AI, Gemma 4 26B-A4B by Google, DeepSeek R1 8B and gpt-oss 20B by OpenAI, each with its download size and the memory it needs; next to them a terminal runs kop pull qwen4 with a pixel progress bar](docs/assets/models.svg)
 

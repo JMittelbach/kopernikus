@@ -784,7 +784,7 @@
   function renderMeter() {
     const ctx = $("#context");
     const used = S.session ? S.session.context_tokens || 0 : 0;
-    const limit = (S.config && S.config.max_context) || 65536;
+    const limit = S.engine?.context_limit || (S.config && S.config.max_context) || 65536;
     const pct = Math.min(100, (100 * used) / limit);
     ctx.classList.toggle("hidden", !S.session || pct < 40);
     const C = 2 * Math.PI * 7.5;
@@ -867,7 +867,7 @@
     if (!S.session) return;
     const used = S.session.context_tokens || 0;
     const cfg = S.config || {};
-    const limit = cfg.max_context || 65536;
+    const limit = S.engine?.context_limit || cfg.max_context || 65536;
     const pct = Math.round((100 * used) / limit);
     const at = Math.round(100 * (cfg.compact_at || 0.8));
     const n = S.session.compactions || 0;

@@ -158,12 +158,12 @@
     for (const m of list) modelSel.append(h("option", { value: m.id, selected: m.id === c.model }, `${H.modelLabel ? H.modelLabel(m.id) : H.shortModel(m.id)} · ${H.secs(m.size_gb)} GB`));
     const state = { idle: e.local === false ? "Not downloaded yet. Downloads with the first message." : "Not loaded. Loads with the first message.",
       downloading: e.download ? `Downloading · ${H.downloadLine(e.download)}` : "Downloading…",
-      loading: "Loading…", ready: `Loaded · ${H.secs(e.memory_gb)} GB in memory`, error: e.error || "Failed to load" }[e.state] || "";
+      loading: "Loading…", ready: e.memory_gb == null ? "Loaded · GGUF" : `Loaded · ${H.secs(e.memory_gb)} GB in memory`, error: e.error || "Failed to load" }[e.state] || "";
     wrap.append(section("model", "Model",
       row("Model", state, modelSel),
-      row("Get more models", "Download Qwen3.5, Qwen4 and other MLX models from Hugging Face, see what fits this computer, and remove models you no longer use.",
+      row("Get more models", "Download MLX models and the Mittelbach GGUF profile from Hugging Face, see what fits this computer, and remove models you no longer use.",
         h("button", { class: "btn", type: "button", onclick: () => H.openModels() }, icon("download"), "Manage models")),
-      row("Context window", "How much of a chat the model sees at once. Larger windows need more memory and get slower when full.",
+      row("Context window", e.context_limit ? "The Mittelbach profile uses up to 8,192 tokens. This setting also applies to other models." : "How much of a chat the model sees at once. Larger windows need more memory and get slower when full.",
         seg(CONTEXT, c.max_context, (v) => save({ max_context: v }))),
       row("Tidy context automatically", "While you read, Kopernikus clears old tool output and keeps a summary of earlier work, so long chats stay fast. Without it, a full chat stops with an error.",
         toggle(c.auto_compact, (v) => save({ auto_compact: v }), "Tidy context automatically")),
@@ -291,24 +291,52 @@
   H.openModelMenu = async function openModelMenu() {
     const chip = $("#model-chip");
     if ($("#layer .popover") && $("#layer .popover").dataset.anchor === "model-chip") { H.closeLayer(); return; }
-    let data;
-    try { data = await api("GET", "/api/models"); models = data; } catch (e) { toast(e.message, "error"); return; }
-    const items = data.models.map((m) => H.popItem({
-      label: H.modelLabel ? H.modelLabel(m.id) : H.shortModel(m.id),
-      sub: [`${H.secs(m.size_gb)} GB`, m.bits ? `${m.bits}-bit` : null, m.thinking ? "thinking" : null, m.vision ? "images" : null]
-        .filter(Boolean).join(" · "),
-      icon: "cpu", checked: m.id === data.current,
-      onclick: async () => {
-        if (m.id === data.current && S.engine && S.engine.state === "ready") return;
-        try { await api("POST", "/api/models/load", { model: m.id }); toast(`Loading ${H.shortModel(m.id)}…`); H.pollStatus(); }
-        catch (e) { toast(e.message, "error"); }
-      },
-    }));
-    const content = [h("div", { class: "pop-label" }, "Model"), ...items];
-    for (const d of H.activeDownloads ? H.activeDownloads() : []) {
-      content.push(H.popItem({ label: H.modelLabel(d.repo), sub: "Downloading · " + H.downloadLine(d), icon: "download", onclick: () => H.openModels() }));
+const data = await H.loadModels(true);
+    if (!data) return;
+    models = data;
+    const content = [];
+    const shown = new Set();
+    const active = (m) => data.downloads?.[m.id]?.state === "downloading";
+    function option(m, label, detail) {
+      shown.add(m.id);
+      const current = m.id === data.current && m.installed;
+      const job = active(m) ? data.downloads[m.id] : null;
+      const action = m.installed ? (current ? "Selected" : "Use") : (m.partial ? "Resume" : "Download & use");
+      const item = H.popItem({
+        label, checked: current, icon: m.installed ? "cpu" : "download",
+        sub: job ? H.downloadLine(job) : [detail, m.size_gb + " GB", action].filter(Boolean).join(" · "),
+        onclick: () => {
+          if (job) return H.openModels();
+          if (!m.installed) return H.downloadModel(m.id, true);
+          if (!current || S.engine?.state !== "ready" || H.activeDownloads().some((d) => d.use)) return H.useModel(m.id);
+        },
+      });
+      item.dataset.model = m.id;
+      item.title = m.text || m.id;
+      return item;
     }
-    if (!data.models.length && !(H.activeDownloads && H.activeDownloads().length)) content.push(h("div", { class: "pop-note" }, "No models downloaded yet."));
+    const variants = data.catalog.filter((m) => m.variant);
+    if (variants.length) {
+      content.push(h("div", { class: "pop-label" }, "Qwen4 · 35B-A3B"));
+      const regular = variants.filter((m) => m.variant === "standard");
+      const standard = regular.find((m) => m.id === data.current && m.installed) ||
+        regular.find(active) || regular.find((m) => m.installed) || regular.find((m) => m.id === data.qwen4_default) || regular[0];
+      const huihui = variants.find((m) => m.variant === "huihui");
+      const coding = variants.find((m) => m.variant === "mittelbach");
+      if (standard) content.push(option(standard, "Qwen4 · Standard", "MLX " + standard.bits + "-bit"));
+      if (huihui) content.push(option(huihui, "Qwen4 Uncensored · Huihui", "MLX Mixed"));
+      if (coding) content.push(option(coding, "Qwen4 Uncensored · Mittelbach Coding", "GGUF Mixed-Q3"));
+      content.push(h("div", { class: "pop-sep" }));
+    }
+    const installed = data.models.filter((m) => !shown.has(m.id));
+    if (installed.length) content.push(h("div", { class: "pop-label" }, "Installed"));
+    for (const local of installed) {
+      const m = data.catalog.find((x) => x.id === local.id) || { ...local, installed: true };
+      content.push(option(m, H.modelLabel(m.id), m.bits ? m.bits + "-bit" : ""));
+    }
+    for (const d of H.activeDownloads()) {
+      if (!shown.has(d.repo)) content.push(H.popItem({ label: H.modelLabel(d.repo), sub: H.downloadLine(d), icon: "download", onclick: () => H.openModels() }));
+    }
     content.push(H.popItem({ label: "Get more models…", icon: "plus", onclick: () => H.openModels() }));
     if (canThink()) {
       // one row of four, the chosen one explained below: the menu stays small
@@ -329,24 +357,29 @@
         try { await api("POST", "/api/models/unload"); H.pollStatus(); toast("Memory freed"); } catch (e) { toast(e.message, "error"); }
       } }));
     }
-    const pop = H.popover(chip, content, { above: true, align: "right", width: 264 });
-    if (pop) pop.classList.add("compact");
+    const pop = H.popover(chip, content, { above: true, align: "right", width: Math.min(344, innerWidth - 16) });
+    if (pop) pop.classList.add("compact", "model-menu");
   };
 
   H.renderModelChip = function renderModelChip() {
     const e = S.engine;
     const chip = $("#model-chip");
     chip.querySelector(".dot").className = "dot " + (!S.online ? "error" : e ? (e.state === "downloading" ? "loading" : e.state) : "");
-    const dl = e && e.state === "downloading" && e.download && e.download.total ? ` · ${Math.floor(e.download.pct)} %` : "";
-    chip.querySelector(".model-name").textContent = !S.online ? "Offline" : e ? (e.label || H.shortModel(e.model)) + dl : "…";
+    const pending = H.activeDownloads().find((d) => d.use);
+    const job = pending || (e && e.download);
+    const dl = job ? (job.total ? `↓ ${Math.floor(job.pct)}% · ` : "↓ … · ") : "";
+    const label = pending ? H.modelLabel(pending.repo) : e && (e.label || H.shortModel(e.model));
+    const short = label && label.includes("Mittelbach") ? "Qwen4 · Mittelbach" : label;
+    chip.querySelector(".model-name").textContent = !S.online ? "Offline" : e ? dl + short : "…";
     const effort = H.currentSetting ? H.currentSetting("effort") || "off" : "off";
     const ef = chip.querySelector(".effort");
     ef.textContent = S.online && canThink() && effort !== "off" ? (H.EFFORTS.find((x) => x.key === effort) || {}).label || "" : "";
-    chip.title = !S.online ? "The Kopernikus service is not running" : !e ? "" : {
+    chip.title = !S.online ? "The Kopernikus service is not running" : pending ?
+      H.modelLabel(pending.repo) + " · " + H.downloadLine(pending) : !e ? "" : {
       idle: e.local === false ? "Not downloaded yet. It downloads with the first message." : "Not loaded yet. It loads with the first message.",
       downloading: e.download ? "Downloading · " + H.downloadLine(e.download) : "Downloading the model…",
       loading: "Loading the model…", error: e.error || "Failed to load",
-      ready: `Loaded · ${H.secs(e.memory_gb)} GB in memory`,
+      ready: e.memory_gb == null ? "Loaded · GGUF" : `Loaded · ${H.secs(e.memory_gb)} GB in memory`,
     }[e.state] || e.state;
   };
 })();
