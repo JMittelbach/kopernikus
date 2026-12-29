@@ -6,9 +6,9 @@ Kopernikus's violet palette. The planet comes from the app icon (kopernikus/web/
 and the astronomer from kopernikus/mascot.py, so the README matches the app.
 Run: python3 scripts/readme_art.py
 """
-import importlib.util
 import math
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,14 +26,9 @@ GREEN, RED = "#73c991", "#f48771"
 FONT_CSS = "text{font-family:Arial,Helvetica,sans-serif;fill:#edf0f5}"
 
 
-def _load_mascot():
-    spec = importlib.util.spec_from_file_location("kopernikus_mascot", ROOT / "kopernikus" / "mascot.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-MASCOT = _load_mascot()
+# Load the package from this checkout so the mascot can import its sky module.
+sys.path.insert(0, str(ROOT))
+from kopernikus import mascot as MASCOT
 
 
 def planet_rects():
@@ -139,7 +134,7 @@ def make_banner():
     boxes = [  # x, w, label, fill, stroke
         (190, 270, "VS Code · Browser · Terminal", BOX, GRAY),
         (500, 220, "Kopernikus agent", V_FILL, V),
-        (760, 200, "MLX model", BLUE_FILL, BLUE),
+        (760, 200, "Local model", BLUE_FILL, BLUE),
     ]
     p = [f'<path fill="{BG}" d="{stepped(0, 0, 1000, 220, 6)}"/>',
          f'<g shape-rendering="crispEdges">{astronomer(30, 66, 6)}</g>',
@@ -160,14 +155,12 @@ def make_banner():
     for x, w, label, *_ in boxes:
         p.append(f'<text x="{x + w // 2}" y="{mid + 6}" class="label" text-anchor="middle">{label}</text>')
     p.append('<text x="325" y="152" class="small" text-anchor="middle">chat · queue · paste images</text>')
-    p.append('<text x="860" y="152" class="small" text-anchor="middle">Qwen3.5 · Qwen4 · on the GPU</text>')
+    p.append('<text x="860" y="152" class="small" text-anchor="middle">MLX · GGUF</text>')
     p.append('<text x="610" y="178" class="tag" text-anchor="middle">read · edit · run · commit</text>')
-    p.append('<text x="976" y="204" class="small" text-anchor="end">no cloud · no Ollama · nothing leaves your computer</text>')
+    p.append('<text x="976" y="204" class="small" text-anchor="end">Model inference runs locally.</text>')
     return svg(1000, 220, "How Kopernikus runs on your computer",
-               "A pixel astronomer, the Kopernikus mascot, next to a diagram: you chat with Kopernikus in VS Code, "
-               "the browser or the terminal. The Kopernikus agent reads, edits and runs code in your project and "
-               "talks to a local MLX model on the GPU. Everything stays on your Mac or Linux computer: no cloud "
-               "and no Ollama.", style, "\n".join(p))
+               "The Kopernikus astronomer shows how VS Code, a browser or the terminal connects to the agent. "
+               "The agent uses a local MLX or GGUF model and tools to read, edit and test code in your project.", style, "\n".join(p))
 
 
 # ---------------------------------------------------------------- workflow
@@ -177,22 +170,22 @@ def make_workflow():
              ".tool{font-size:16px;font-weight:700}")
     accents = [V, V_LIGHT, V_DEEP]
     cards = [
-        ("chat", "Ask", "VS CODE · WEB · CLI", "I", ["Type a task, paste a screenshot", "Queue follow-ups anytime"]),
-        ("think", "Think", "MLX · QWEN", "II", ["Plans the next step", "Effort from off to high"]),
-        ("shell", "Act", "FILES · SHELL · GIT", "III", ["Reads, searches, edits", "Runs commands in a sandbox"]),
+        ("chat", "Ask", "VS CODE · WEB · CLI", "I", ["“Fix the crash when I", "open an empty CSV.”"]),
+        ("think", "Plan", "LOCAL MODEL", "II", ["Find the CSV reader.", "Check how it reads row 1."]),
+        ("shell", "Act", "FILES · SHELL · GIT", "III", ["Add a failing test.", "Fix the reader and retest."]),
     ]
     wide = [
-        ("shield", "Ask before risky steps", "IV", V_LIGHT,
-         ["Deleting, discarding, pushing, sudo and writing outside the project always need your OK.",
-          "Commands that run without asking are sandboxed: they can only write inside the project."]),
-        ("funnel", "Context that tidies itself", "V", V_DEEP,
-         ["While you read, Kopernikus clears old tool output and summarizes earlier work.",
-          "Recent work stays word for word; you never have to manage the context."]),
+        ("shield", "Review commands", "IV", V_LIGHT,
+         ["Kopernikus shows the command when your settings require approval.",
+          "You can allow it once, remember your choice for this chat or decline."]),
+        ("funnel", "Keep the relevant context", "V", V_DEEP,
+         ["The test result goes back to the model. If the test still fails, the agent can try another edit.",
+          "In long chats, Kopernikus summarizes earlier work and keeps recent messages intact."]),
     ]
     p = [f'<g shape-rendering="crispEdges">',
          f'<path fill="{BG}" d="{stepped(0, 0, 1000, 764, 4)}"/>',
          '<text x="28" y="43" class="heading">From a prompt to a reviewed change</text>',
-         '<text x="28" y="74" class="body">A local model · your safety rules · nothing leaves your computer</text>']
+         '<text x="28" y="74" class="body">An example from a CSV importer</text>']
     for n, (ic, title, tool, num, lines) in enumerate(cards):
         x, y = 24 + n * 336, 104
         p.append(f'<path fill="{CARD}" stroke="{CARD_EDGE}" stroke-width="2" d="{stepped(x, y, 280, 178, 4)}"/>')
@@ -222,19 +215,13 @@ def make_workflow():
         y += 172
     p.append(f'<path fill="{CARD}" stroke="{CARD_EDGE}" stroke-width="2" d="{stepped(24, y, 952, 68, 4)}"/>')
     p.append(icon("commit", 44, y + 6, V))
-    p.append(f'<text x="104" y="{y + 29}" class="title">Answer · Changed files · Commit message</text>')
-    p.append(f'<text x="104" y="{y + 55}" class="body">Diffs per file · Review in Source Control · '
-             'A commit message written by the model</text>')
+    p.append(f'<text x="104" y="{y + 29}" class="title">Review the fix</text>')
+    p.append(f'<text x="104" y="{y + 55}" class="body">Check the test result and the diff before you commit.</text>')
     p.append("</g>")
-    return svg(1000, 764, "Kopernikus workflow",
-               "Step I: you ask in VS Code, the browser or the terminal, can paste screenshots and queue "
-               "follow-ups. Step II: the local MLX model plans the next step, thinking as much as the effort "
-               "setting allows. Step III: Kopernikus reads, searches and edits files and runs commands in a "
-               "sandbox. Step IV: risky steps such as deleting, discarding, pushing, sudo or writing outside the "
-               "project always need your approval; commands that run without asking can only write inside the "
-               "project. Step V: while you read, Kopernikus clears old tool output and summarizes earlier work, "
-               "keeping recent work verbatim, so you never manage the context. Output: the answer, the changed "
-               "files with diffs and a generated commit message.", style, "\n".join(p))
+    return svg(1000, 764, "How Kopernikus fixes an empty CSV crash",
+               "You report a crash. The local model looks for the CSV reader. Kopernikus adds a regression test, "
+               "edits the reader and runs the test again. You control approvals and review the diff.",
+               style, "\n".join(p))
 
 
 # ---------------------------------------------------------------- previews
@@ -335,11 +322,11 @@ def make_models():
              ".dim{fill:#8a91a0}.prompt{fill:#cdb0ff}.ok{fill:#73c991}.note{font-size:14px;fill:#b9c1cf}")
     cards = [  # name, meta, state, maker
         ("Qwen3.5 9B", "4-bit · 6.0 GB · 16 GB memory", "in use", ""),
-        ("Qwen4 35B-A3B", "3-bit · 25.2 GB · 48 GB memory", "download", ""),
+        ("Qwen4 Standard", "MLX · 3-bit · 25.2 GB", "", "Alibaba"),
+        ("Qwen4 Huihui", "Uncensored · MLX · 30.9 GB", "", "Huihui"),
+        ("Qwen4 Mittelbach", "Uncensored · Coding · 28.7 GB", "download", ""),
         ("Devstral Small 2 24B", "4-bit · 15.1 GB · 32 GB memory", "", "Mistral AI"),
         ("Gemma 4 26B-A4B", "4-bit · 15.4 GB · 32 GB memory", "", "Google"),
-        ("DeepSeek R1 8B", "4-bit · 4.6 GB · 16 GB memory", "", "DeepSeek"),
-        ("gpt-oss 20B", "4-bit · 12.1 GB · 32 GB memory", "", "OpenAI"),
     ]
     W, H = 1000, 440
     p = [f'<path fill="{BG}" d="{stepped(0, 0, W, H, 6)}"/>', '<g shape-rendering="crispEdges">']
@@ -358,7 +345,7 @@ def make_models():
             text.append(f'<text x="{x + 50}" y="{y + 72}" class="meta" style="fill:{GREEN}">fits this computer · the default</text>')
         elif state == "download":
             p.append(f'<path fill="{V_FILL}" d="{stepped(x + cw - 60, y + 12, 46, 20, 2)}"/>')
-            text.append(f'<text x="{x + cw - 37}" y="{y + 26}" class="tag" text-anchor="middle" style="fill:{V_LIGHT}">NEW</text>')
+            text.append(f'<text x="{x + cw - 37}" y="{y + 26}" class="tag" text-anchor="middle" style="fill:{V_LIGHT}">GGUF</text>')
             for k in range(20):   # a pixel progress bar, 60 % done
                 p.append(f'<rect x="{x + 50 + k * 9}" y="{y + 64}" width="7" height="8" fill="{V if k < 12 else SKEL}"/>')
             text.append(f'<text x="{x + 234}" y="{y + 73}" class="meta" style="fill:{V_LIGHT}">60 %</text>')
@@ -372,15 +359,15 @@ def make_models():
     for k, c in enumerate(("#f48771", "#e5ba7d", "#73c991")):
         p.append(f'<rect x="{tx + 14 + k * 14}" y="{ty + 11}" width="8" height="8" fill="{c}"/>')
     lines = [
-        ('<tspan class="prompt">$</tspan> kop pull qwen4', 0),
-        ('Downloading Qwen4 35B-A3B 3-bit', 0),
+        ('<tspan class="prompt">$</tspan> kop pull qwen4-mittelbach --use', 0),
+        ('Qwen4 Mittelbach Coding', 0),
         ('', 1),   # bar
-        ('<tspan class="dim">60 % · 15 GB of 25 GB · 6 min left</tspan>', 0),
+        ('<tspan class="dim">60 % · 17.2 GB of 28.7 GB</tspan>', 0),
         ('', 0),
         ('<tspan class="prompt">$</tspan> kop models', 0),
-        ('<tspan class="prompt">●</tspan> Qwen3.5 9B        6.0 GB', 0),
-        ('  Qwen4 35B-A3B    25.2 GB <tspan class="ok">new</tspan>', 0),
-        ('  GLM-4.7 Flash    16.9 GB', 0),
+        ('  Qwen3.5 9B        6.0 GB', 0),
+        ('<tspan class="prompt">●</tspan> Qwen4 Mittelbach 28.7 GB <tspan class="ok">in use</tspan>', 0),
+        ('', 0),
     ]
     for k, (line, bar) in enumerate(lines):
         yy = ty + 54 + k * 24
@@ -391,18 +378,12 @@ def make_models():
             text.append(f'<text x="{tx + 16}" y="{yy}" class="mono" xml:space="preserve">{line}</text>')
     p.append(astronomer(920, 384, 3))
     p.append("</g>")
-    text.insert(0, '<text x="28" y="44" class="heading">Pick a model, Kopernikus downloads it</text>')
-    text.insert(1, '<text x="28" y="74" class="body">Qwen, Mistral, DeepSeek, Gemma, gpt-oss, Inkling and more. '
-                   'Kopernikus sees what fits your computer.</text>')
-    text.append(f'<text x="24" y="{H - 18}" class="note">In the app: model menu → Get more models · '
-                'in the terminal: /model or kop pull</text>')
-    return svg(W, H, "Models in Kopernikus",
-               "Six model cards: Qwen3.5 9B, 4 bit, 6 GB, needs 16 GB of memory, in use and the default; "
-               "Qwen4 35B-A3B, 3 bit, 25.2 GB, needs 48 GB of memory, new and downloading at 60 percent; "
-               "Devstral Small 2 24B by Mistral AI, 15.1 GB, 32 GB of memory; Gemma 4 26B-A4B by Google, 15.4 GB, "
-               "32 GB of memory; DeepSeek R1 8B, 4.6 GB, 16 GB of memory; gpt-oss 20B by OpenAI, 12.1 GB, 32 GB of memory. "
-               "Next to them a terminal runs kop pull qwen4 with a pixel progress bar and kop models lists the models. "
-               "In the app the model menu has Get more models; in the terminal there are /model and kop pull.",
+    text.insert(0, '<text x="28" y="44" class="heading">Choose a local model</text>')
+    text.insert(1, '<text x="28" y="74" class="body">Keep working with Qwen3.5 while Kopernikus downloads the Mittelbach coding profile.</text>')
+    text.append(f'<text x="24" y="{H - 18}" class="note">Select Download &amp; use in the model menu to switch automatically when the files are ready.</text>')
+    return svg(W, H, "Switching models in Kopernikus",
+               "Qwen3.5 is active while Qwen4 Mittelbach Coding downloads. The catalog also shows Standard, "
+               "Huihui, Devstral and Gemma. The terminal shows how to download and switch with kop pull.",
                style, "\n".join(p + text))
 
 

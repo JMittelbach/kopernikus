@@ -4,21 +4,19 @@
 
 **A local coding agent for macOS and Linux**
 
-Ask Kopernikus to explain, fix or build something in your project, and it reads files,
-edits code and runs commands, like Codex or Claude Code. The model runs on your own
-computer with Apple's MLX, so nothing leaves your machine and no Ollama is needed.
-Use it in VS Code, in the browser or in the terminal.
+Ask Kopernikus to fix a bug, explain a function or build a feature. It reads your
+project, edits files and runs commands. You can inspect each change in VS Code,
+the browser or the terminal. The model runs on your computer using MLX or GGUF.
 
-![Pixel schematic: a pixel astronomer next to a diagram. VS Code, the browser or the terminal talks to the Kopernikus agent, which reads, edits, runs and commits in your project and uses a local MLX model on the GPU; everything stays on your computer](docs/assets/banner.svg)
+![The pixel astronomer connects your editor, browser or terminal to Kopernikus, its local model and your project tools.](docs/assets/banner.svg)
 
 ## How it works
 
-![Kopernikus workflow: ask in VS Code, the browser or the terminal, the local model plans the next step, Kopernikus reads, edits and runs commands in a sandbox, risky steps need your approval, the context tidies itself while you read, and you get the answer, the changed files and a commit message](docs/assets/workflow.svg)
+![Example workflow for an empty CSV crash. Kopernikus finds the reader, adds a regression test, edits the code and reruns the test. You review the result and the diff.](docs/assets/workflow.svg)
 
-Kopernikus works in steps: the model decides what to look at or change, Kopernikus runs
-that tool in your project folder, and the result goes back to the model until the task
-is done. Each turn shows as one compact line; open it to see every step, command output
-and diff.
+The model chooses a tool and Kopernikus runs it in your project. The result goes
+back to the model, so it can use a failing test to guide the next edit. Open the
+activity line to see each step, the command output and the changes to each file.
 
 ![Schematic previews: the compact activity line of a finished turn, the message queue above the composer, and the context being tidied in the background whenever it passes half the window](docs/assets/previews.svg)
 
@@ -247,7 +245,7 @@ The menu picks a standard quantization for your hardware. Both are available und
 **Get more models**. The two uncensored builds have reduced refusal behavior and
 require explicit selection. Review generated commands before approving them.
 
-![Pixel art: model cards for Qwen3.5 9B (in use, the default), Qwen4 35B-A3B (new, downloading at 60 percent), Devstral Small 2 24B by Mistral AI, Gemma 4 26B-A4B by Google, DeepSeek R1 8B and gpt-oss 20B by OpenAI, each with its download size and the memory it needs; next to them a terminal runs kop pull qwen4 with a pixel progress bar](docs/assets/models.svg)
+![Qwen3.5 stays active while Qwen4 Mittelbach Coding downloads. The pixel cards also show Qwen4 Standard, Huihui, Devstral and Gemma. The terminal shows the equivalent command.](docs/assets/models.svg)
 
 Open the model menu in the composer and choose **Get more models**. Kopernikus looks at
 your computer first: the chip and its GPU, the memory and how much of it a model may
@@ -281,6 +279,7 @@ kop pull qwen4 --use   # ... and switch to it
 | Qwen3 8B Josiefied Uncensored | Gökdeniz Gülmez | `qwen3-josiefied` | 4.6 GB | 16 GB |
 | Qwen3.6 35B-A3B Uncensored | huihui-ai | `qwen3.6-35b-uncensored` | 20.4 GB | 36 GB |
 | Qwen4 35B-A3B Uncensored (new) | huihui-ai | `qwen4-uncensored` | 30.9 GB | 64 GB |
+| [Qwen4 Uncensored · Mittelbach Coding](docs/qwen4-gguf.md) | JannesMitt | `qwen4-mittelbach` | 28.7 GB | Tested on 48 GB |
 | Ministral 3 3B | Mistral AI | `ministral-3b` | 2.8 GB | 16 GB |
 | Ministral 3 8B | Mistral AI | `ministral-8b` | 5.6 GB | 16 GB |
 | Ministral 3 14B | Mistral AI | `ministral-14b` | 8.5 GB | 24 GB |
@@ -304,11 +303,9 @@ kop pull qwen4 --use   # ... and switch to it
 | Llama 3.1 8B | Meta | `llama-8b` | 4.5 GB | 16 GB |
 | Llama 3.3 70B | Meta | `llama-70b` | 39.7 GB | 96 GB |
 
-The *Uncensored* models are community builds of Qwen with the refusals removed
-("abliterated"): they answer requests the original models decline, so what you do with
-them is up to you. Kopernikus marks them, never recommends them and picks one only when
-you ask for it by name (`kop pull qwen4-uncensored`). Each was checked against
-Kopernikus's MLX version without downloading it, but none was run with real weights yet.
+The *Uncensored* builds have reduced refusal behavior. Kopernikus only selects
+them when you ask for them. The Mittelbach profile adds coding and web adapters
+to Huihui’s model and runs as a text-only GGUF with an 8,192-token context window.
 
 *Memory* is what a computer should have for the model to run well: on a Mac a model may
 use about three quarters of the memory, with an NVIDIA card the card's own memory counts.
@@ -317,9 +314,9 @@ makes these models fast for their size.
 
 Each family writes its thoughts and tool calls in its own format, and Kopernikus reads
 them all. Qwen models are the ones tested most with Kopernikus; the formats of the other
-families were checked with their real chat templates. Images work with Qwen models.
-Qwen4 and Inkling 2 run on mlx-vlm, and Inkling 2 also uses a small part of mlx-audio;
-the installer adds both (`kop update` on an older install). Any other MLX model on
+families were checked with their real chat templates. Look for the *Images* badge for image input.
+The MLX variants of Qwen4 and Inkling 2 use mlx-vlm. Inkling 2 also uses mlx-audio.
+The installer adds both (`kop update` on an older install). Any other MLX model on
 Hugging Face works by its name, such as `kop pull mlx-community/<model>`.
 
 ### Speed
@@ -366,8 +363,9 @@ Settings are in the app (gear icon) and in `~/.kopernikus/config.json`; logs are
 
 Kopernikus listens only on 127.0.0.1. It refuses requests from other websites, and the
 VS Code extension proves itself with a token only your user account can read. Chats
-are stored in `~/.kopernikus`. Nothing is sent anywhere, apart from model downloads
-from Hugging Face.
+are stored in `~/.kopernikus`. Model downloads use Hugging Face. Automatic setup of
+the Mittelbach profile on Apple silicon also downloads a verified runtime from
+Homebrew’s package registry. Commands you approve may access the network.
 
 ## Development
 
@@ -376,7 +374,7 @@ from Hugging Face.
 python3 scripts/readme_art.py   # regenerate the pixel art in docs/assets
 ```
 
-The service is plain Python (a standard-library HTTP server, MLX for the model). The
+The service is plain Python (a standard-library HTTP server with MLX or a local GGUF server). The
 web app in `kopernikus/web` is HTML, CSS and JavaScript without dependencies, the
 terminal UI uses prompt_toolkit and rich, and `vscode/` is the extension, packaged by
 `scripts/build_vsix.py` without Node.
